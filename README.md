@@ -25,4 +25,3 @@ When a new version is published to this repository, update the card from Home As
 Home Assistant Core 2026.11 or newer. No external frontend dependencies.
 
 This is a community project and is not reviewed or supported by Home Assistant.
-
