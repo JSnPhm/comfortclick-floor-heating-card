@@ -129,4 +129,3 @@ if (!customElements.get("comfortclick-floor-heating-card")) {
     description: "Är/Bör/Styrstorhet with direct target-temperature controls.",
   });
 }
-
