@@ -1,6 +1,6 @@
 /*
  * ComfortClick floor-heating card
- * Version: 1.4.0
+ * Version: 1.5.0
  * No external frontend dependencies.
  */
 class ComfortClickFloorHeatingCard extends HTMLElement {
@@ -63,10 +63,15 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
           box-sizing:border-box; width:100%; min-width:0; padding:12px 12px 8px;
           color:var(--primary-text-color); background:var(--ha-card-background,var(--card-background-color,#fff));
           border:1px solid var(--ha-card-border-color,var(--divider-color,#dedede)); border-radius:18px;
-          box-shadow:var(--ha-card-box-shadow,none); font-family:var(--paper-font-body1_-_font-family,inherit);
+          box-shadow:var(--ha-card-box-shadow,none); font-family:inherit;
+          color:var(--ha-tile-info-secondary-color,var(--primary-text-color));
+          font-size:var(--ha-tile-info-secondary-font-size,var(--ha-font-size-s,12px));
+          font-weight:var(--ha-tile-info-secondary-font-weight,var(--ha-font-weight-normal,400));
+          line-height:var(--ha-tile-info-secondary-line-height,var(--ha-line-height-condensed,1.2));
+          letter-spacing:var(--ha-tile-info-secondary-letter-spacing,.4px);
         }
         h2 {
-          margin:0 0 8px; color:var(--primary-text-color);
+          margin:0 0 8px; color:var(--ha-tile-info-primary-color,var(--primary-text-color));
           font-size:var(--ha-tile-info-primary-font-size,var(--ha-font-size-m,14px));
           font-weight:var(--ha-tile-info-primary-font-weight,var(--ha-font-weight-medium,500));
           line-height:var(--ha-tile-info-primary-line-height,var(--ha-line-height-normal,1.5));
@@ -75,16 +80,14 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
         .rule { height:1px; background:var(--divider-color,#dedede); }
         .metrics { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:7px; padding:9px 0; }
         .metric { box-sizing:border-box; min-width:0; border:0; border-radius:13px; padding:8px 9px; background:var(--secondary-background-color,#f2f2f2); color:inherit; text-align:left; }
-        button.metric { display:block; width:100%; cursor:pointer; font:inherit; }
+        button.metric { display:block; width:100%; cursor:pointer; font:inherit; letter-spacing:inherit; }
         .metric.target { background:var(--warning-color-light,#fffbe4); }
-        .label { color:var(--secondary-text-color); font-size:12px; font-weight:650; margin-bottom:4px; }
-        .value { min-width:0; font-size:clamp(18px,5vw,22px); line-height:1.1; font-weight:700; white-space:nowrap; }
+        .label { color:var(--secondary-text-color); margin-bottom:4px; }
+        .value { min-width:0; white-space:nowrap; }
         button.metric:focus-visible,.history-link:focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
         .demand { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 2px 7px; }
-        .demand .label { margin:0; font-size:13px; }
-        .demand .value { font-size:19px; }
-        .history-link { display:flex; width:100%; min-height:36px; box-sizing:border-box; align-items:center; justify-content:space-between; gap:6px; padding:0 2px; border-top:1px solid var(--divider-color,#dedede); color:var(--primary-text-color); text-decoration:none; font-size:13px; font-weight:600; }
-        .history-link small { color:var(--secondary-text-color); font-size:11px; font-weight:400; }
+        .demand .label { margin:0; }
+        .history-link { display:flex; width:100%; min-height:36px; box-sizing:border-box; align-items:center; justify-content:space-between; gap:6px; padding:0 2px; border-top:1px solid var(--divider-color,#dedede); color:inherit; text-decoration:none; }
         .arrow { color:var(--secondary-text-color); font-size:20px; line-height:1; }
         @media (max-width: 360px) {
           ha-card { padding:10px 10px 7px; }
@@ -111,7 +114,7 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
           <div class="value">${this._format(demandState?.state ?? attributes.command_value, 0)} %</div>
         </div>
         <a class="history-link" href="${this._historyUrl()}" aria-label="Visa temperatur- och styrstorhetshistorik. Ändra datumintervall i historikvyn">
-          <span>Visa historik <small>Temperatur · Styrstorhet</small></span>
+          <span>Visa historik</span>
           <span class="arrow" aria-hidden="true">›</span>
         </a>
       </ha-card>`;
@@ -133,4 +136,3 @@ if (!customElements.get("comfortclick-floor-heating-card")) {
     description: "Compact Är/Bör/Styrstorhet card with a link to adjustable history.",
   });
 }
-
