@@ -1,6 +1,6 @@
 # ComfortClick Floor Heating Card
 
-A compact Home Assistant dashboard tile for floor heating, sized to match the measured 56 px height of a standard climate tile. It shows current temperature, target and Styrstorhet in one line beneath the title, without separate Är/Bör labels or colored value panels. The title matches a standard climate tile's primary text, and all other text matches its secondary state text. Tap the tile to open standard climate details and adjust the target. Tap the graph icon to see long-term room-temperature and control-value history in Home Assistant's History panel, where the date range can be changed. The climate entity is omitted from the graph selection because its current-temperature attribute duplicates the passive temperature sensor. The graph action has a 44 px touch target.
+A compact Home Assistant dashboard tile for floor heating, sized to match the measured 56 px height of a standard climate tile. It shows current temperature, target and Styrstorhet in one line beneath the title, without separate Är/Bör labels or colored value panels. The title matches a standard climate tile's primary text, and all other text matches its secondary state text. Tap the tile to open standard climate details and adjust the target. Tap the graph icon to see long-term Är, Bör and control-value history in Home Assistant's History panel, where the date range can be changed. The climate entity is omitted because it adds a duplicate current-temperature curve along with the target curve; passive feedback sensors supply Är and Bör separately. The graph action has a 44 px touch target.
 
 ## Install
 
@@ -14,9 +14,10 @@ entity: climate.your_floor_heating
 name: Golvvärme
 demand_entity: sensor.your_heating_control_value
 temperature_entity: sensor.your_room_temperature
+target_entity: sensor.your_heating_setpoint_feedback
 ```
 
-The `demand_entity` must be a numeric sensor for the controller output percentage. The `temperature_entity` must be a numeric room-temperature sensor. Both must be recorded by Home Assistant; the temperature sensor needs a measurement state class to provide long-term statistics. Monthly statistics accumulate from when that sensor is created and cannot be backfilled. History selects the room temperature sensor, climate entity and control-value sensor. Home Assistant plots the climate entity's current and target temperatures with the passive room-temperature series. The range selector can show a month of actual temperature, but the climate target attribute is only retained in detailed Recorder history (10 days by default); longer target history needs a separate recorded template sensor with a state class. The History page initially shows the previous 24 hours. The card does not configure KNX addresses or call KNX services directly.
+The `temperature_entity` and `target_entity` must be numeric passive sensors for room temperature and setpoint feedback; the `demand_entity` must be a numeric sensor for controller output percentage. The room-temperature and setpoint sensors use existing feedback addresses, no write address and `sync_state: false`. History selects those two sensors and the control-value sensor. The climate entity is excluded because its current-temperature curve duplicates the passive room-temperature series. Monthly statistics accumulate from when temperature sensors are created and cannot be backfilled. The History page initially shows the previous 24 hours. The card does not configure KNX addresses or call KNX services directly.
 
 ## Updates
 
