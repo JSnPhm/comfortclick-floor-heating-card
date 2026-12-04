@@ -1,6 +1,6 @@
 # ComfortClick Floor Heating Card
 
-A compact Home Assistant dashboard tile for floor heating, sized to match the measured 56 px height of a standard climate tile. It shows current temperature, target and Styrstorhet in one line beneath the title, without separate Är/Bör labels or colored value panels. The title matches a standard climate tile's primary text, and all other text matches its secondary state text. Tap the tile to open standard climate details and adjust the target. Tap the graph icon to see temperature and control-value history in Home Assistant's History panel, where the date range can be changed. The graph action has a 44 px touch target.
+A compact Home Assistant dashboard tile for floor heating, sized to match the measured 56 px height of a standard climate tile. It shows current temperature, target and Styrstorhet in one line beneath the title, without separate Är/Bör labels or colored value panels. The title matches a standard climate tile's primary text, and all other text matches its secondary state text. Tap the tile to open standard climate details and adjust the target. Tap the graph icon to see long-term room-temperature and control-value history in Home Assistant's History panel, where the date range can be changed. The climate entity is omitted from the graph selection because its current-temperature attribute duplicates the passive temperature sensor. The graph action has a 44 px touch target.
 
 ## Install
 
