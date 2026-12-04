@@ -1,6 +1,6 @@
 # ComfortClick Floor Heating Card
 
-A compact Home Assistant dashboard card for floor heating. It shows current temperature, target temperature and heating control value without inline adjustment buttons. The title matches a standard climate tile's primary text, and all other text matches its secondary state text. Tap the full-width Bör row to open the standard climate details. Open the full-width `Visa historik` row to see temperature and control-value history in Home Assistant's History panel, where the date range can be changed.
+A compact Home Assistant dashboard card for floor heating. Its three rows show the title and a history icon, Är and Bör side by side, then Styrstorhet. The title matches a standard climate tile's primary text, and all other text matches its secondary state text. Tap Bör to open standard climate details. Tap the graph icon to see temperature and control-value history in Home Assistant's History panel, where the date range can be changed. Both controls have 44 px touch targets.
 
 ## Install
 
@@ -27,4 +27,3 @@ When a new version is published to this repository, update the card from Home As
 Home Assistant Core 2026.11 or newer. No external frontend dependencies.
 
 This is a community project and is not reviewed or supported by Home Assistant.
-
