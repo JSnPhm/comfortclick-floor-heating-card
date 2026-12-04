@@ -16,7 +16,7 @@ demand_entity: sensor.your_heating_control_value
 temperature_entity: sensor.your_room_temperature
 ```
 
-The `demand_entity` must be a numeric sensor for the controller output percentage. The `temperature_entity` must be a numeric room-temperature sensor. Both must be recorded by Home Assistant; the temperature sensor needs a measurement state class to provide long-term statistics. Monthly statistics accumulate from when that sensor is created and cannot be backfilled. The History link selects both sensors and initially shows the previous 24 hours. Use the date-range selector to choose a day, week, month or other period. The card does not configure KNX addresses or call KNX services directly.
+The `demand_entity` must be a numeric sensor for the controller output percentage. The `temperature_entity` must be a numeric room-temperature sensor. Both must be recorded by Home Assistant; the temperature sensor needs a measurement state class to provide long-term statistics. Monthly statistics accumulate from when that sensor is created and cannot be backfilled. History selects the room temperature sensor, climate entity and control-value sensor. Home Assistant plots the climate entity's current and target temperatures with the passive room-temperature series. The range selector can show a month of actual temperature, but the climate target attribute is only retained in detailed Recorder history (10 days by default); longer target history needs a separate recorded template sensor with a state class. The History page initially shows the previous 24 hours. The card does not configure KNX addresses or call KNX services directly.
 
 ## Updates
 
