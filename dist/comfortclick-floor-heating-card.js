@@ -1,6 +1,6 @@
 /*
  * ComfortClick floor-heating card
- * Version: 1.5.0
+ * Version: 1.6.0
  * No external frontend dependencies.
  */
 class ComfortClickFloorHeatingCard extends HTMLElement {
@@ -10,6 +10,9 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
     }
     if (typeof config.demand_entity !== "string" || !/^sensor\.[a-z0-9_]+$/.test(config.demand_entity)) {
       throw new Error("Set demand_entity to the passive heating control-value sensor.");
+    }
+    if (typeof config.temperature_entity !== "string" || !/^sensor\.[a-z0-9_]+$/.test(config.temperature_entity)) {
+      throw new Error("Set temperature_entity to the passive room-temperature sensor.");
     }
     this._config = config;
     this._root ??= this.attachShadow({ mode: "open" });
@@ -26,6 +29,7 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
   }
 
   _format(value, digits = 1) {
+    if (value === null || value === undefined || value === "") return "—";
     const number = Number(value);
     return Number.isFinite(number)
       ? new Intl.NumberFormat("sv-SE", { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(number)
@@ -34,7 +38,7 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
 
   _historyUrl() {
     const params = new URLSearchParams({
-      entity_id: [this._config.entity, this._config.demand_entity].join(","),
+      entity_id: [this._config.temperature_entity, this._config.demand_entity].join(","),
       back: "1",
       start_date: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
     });
@@ -71,55 +75,49 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
           letter-spacing:var(--ha-tile-info-secondary-letter-spacing,.4px);
         }
         h2 {
-          margin:0 0 8px; color:var(--ha-tile-info-primary-color,var(--primary-text-color));
+          margin:0; padding:0 0 8px; color:var(--ha-tile-info-primary-color,var(--primary-text-color));
           font-size:var(--ha-tile-info-primary-font-size,var(--ha-font-size-m,14px));
           font-weight:var(--ha-tile-info-primary-font-weight,var(--ha-font-weight-medium,500));
           line-height:var(--ha-tile-info-primary-line-height,var(--ha-line-height-normal,1.5));
           letter-spacing:var(--ha-tile-info-primary-letter-spacing,.1px);
         }
-        .rule { height:1px; background:var(--divider-color,#dedede); }
-        .metrics { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:7px; padding:9px 0; }
-        .metric { box-sizing:border-box; min-width:0; border:0; border-radius:13px; padding:8px 9px; background:var(--secondary-background-color,#f2f2f2); color:inherit; text-align:left; }
-        button.metric { display:block; width:100%; cursor:pointer; font:inherit; letter-spacing:inherit; }
-        .metric.target { background:var(--warning-color-light,#fffbe4); }
-        .label { color:var(--secondary-text-color); margin-bottom:4px; }
-        .value { min-width:0; white-space:nowrap; }
-        button.metric:focus-visible,.history-link:focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
-        .demand { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 2px 7px; }
-        .demand .label { margin:0; }
-        .history-link { display:flex; width:100%; min-height:36px; box-sizing:border-box; align-items:center; justify-content:space-between; gap:6px; padding:0 2px; border-top:1px solid var(--divider-color,#dedede); color:inherit; text-decoration:none; }
-        .arrow { color:var(--secondary-text-color); font-size:20px; line-height:1; }
-        @media (max-width: 360px) {
-          ha-card { padding:10px 10px 7px; }
-          .metrics { gap:6px; }
-          .metric { padding:7px 8px; }
-        }
+        .rows { display:grid; }
+        .row { display:flex; min-width:0; min-height:36px; box-sizing:border-box; align-items:center; justify-content:space-between; gap:10px; padding:6px 2px; border-top:1px solid var(--divider-color,#dedede); }
+        .row.target { min-height:44px; margin:2px 0; padding:0 8px; border-top:0; border-radius:10px; background:rgba(255,193,7,.14); }
+        .label { color:var(--secondary-text-color); }
+        .value { min-width:0; text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+        button.row { width:100%; border-right:0; border-bottom:0; border-left:0; appearance:none; background:transparent; color:inherit; font:inherit; letter-spacing:inherit; text-align:left; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+        button.row .value { flex:1; }
+        .touch-chevron { color:var(--secondary-text-color); font-size:18px; }
+        button.row:active,.history-link:active { background:var(--secondary-background-color,#f2f2f2); }
+        button.row:focus-visible,.history-link:focus-visible { outline:2px solid var(--primary-color); outline-offset:-2px; }
+        .history-link { display:flex; width:100%; min-height:44px; box-sizing:border-box; align-items:center; justify-content:space-between; gap:10px; margin-top:4px; padding:0 8px; border-radius:10px; background:var(--secondary-background-color,#f2f2f2); color:inherit; text-decoration:none; -webkit-tap-highlight-color:transparent; }
+        .history-link span:first-child { flex:1; }
       </style>
       <ha-card>
         <h2>${this._escape(title)}</h2>
-        <div class="rule"></div>
-        <div class="metrics">
-          <div class="metric">
+        <div class="rows">
+          <div class="row">
             <div class="label">Är</div>
-            <div class="value">${this._format(attributes.current_temperature)}°</div>
+            <div class="value">${this._format(attributes.current_temperature)} °C</div>
           </div>
-          <button class="metric target" type="button" aria-label="Bör ${this._format(attributes.temperature)} grader. Öppna värmeinställningar">
+          <button class="row target" type="button" aria-label="Bör ${this._format(attributes.temperature)} grader Celsius. Öppna värmeinställningar">
             <div class="label">Bör</div>
-            <div class="value">${this._format(attributes.temperature)}°</div>
+            <div class="value">${this._format(attributes.temperature)} °C</div>
+            <span class="touch-chevron" aria-hidden="true">›</span>
           </button>
-        </div>
-        <div class="rule"></div>
-        <div class="demand">
+          <div class="row">
           <div class="label">Styrstorhet</div>
           <div class="value">${this._format(demandState?.state ?? attributes.command_value, 0)} %</div>
+          </div>
         </div>
-        <a class="history-link" href="${this._historyUrl()}" aria-label="Visa temperatur- och styrstorhetshistorik. Ändra datumintervall i historikvyn">
+        <a class="history-link" href="${this._historyUrl()}" aria-label="Visa temperatur- och styrstorhetshistorik. Välj period i historikvyn">
           <span>Visa historik</span>
           <span class="arrow" aria-hidden="true">›</span>
         </a>
       </ha-card>`;
 
-    this._root.querySelector("button.metric.target")?.addEventListener("click", () => this._openClimateDetails());
+    this._root.querySelector("button.target")?.addEventListener("click", () => this._openClimateDetails());
   }
 
   _escape(value) {
@@ -136,3 +134,4 @@ if (!customElements.get("comfortclick-floor-heating-card")) {
     description: "Compact Är/Bör/Styrstorhet card with a link to adjustable history.",
   });
 }
+
