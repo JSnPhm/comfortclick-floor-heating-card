@@ -1,6 +1,6 @@
 # ComfortClick Floor Heating Card
 
-A compact Home Assistant dashboard card for floor heating. It shows current and target temperature, target +/- controls, and the heating control value in one card. The card fits narrow dashboard columns and can expand to show 24-hour temperature and control-value graphs.
+A compact Home Assistant dashboard card for floor heating. It shows current temperature, target temperature and heating control value without inline adjustment buttons. Tap the target value to open the standard climate details. Open `Visa historik` to see temperature and control-value history in Home Assistant's History panel, where the date range can be changed.
 
 ## Install
 
@@ -15,7 +15,7 @@ name: Golvvärme
 demand_entity: sensor.your_heating_control_value
 ```
 
-The `demand_entity` must be a numeric sensor for the controller output percentage. The +/- buttons use Home Assistant's `climate.set_temperature` action for the configured climate entity. Opening the graphs reads the previous 24 hours for the climate entity's current temperature and the configured percentage sensor. This card does not configure KNX addresses or call KNX services directly.
+The `demand_entity` must be a numeric sensor for the controller output percentage. The History link selects the configured climate entity and percentage sensor, initially showing the previous 24 hours. Use the date-range selector in the History panel to choose another period, such as a day or month. The card does not configure KNX addresses or call KNX services directly.
 
 ## Updates
 
