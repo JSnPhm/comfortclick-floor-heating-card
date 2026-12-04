@@ -1,6 +1,6 @@
 /*
  * ComfortClick floor-heating card
- * Version: 1.3.0
+ * Version: 1.4.0
  * No external frontend dependencies.
  */
 class ComfortClickFloorHeatingCard extends HTMLElement {
@@ -65,7 +65,13 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
           border:1px solid var(--ha-card-border-color,var(--divider-color,#dedede)); border-radius:18px;
           box-shadow:var(--ha-card-box-shadow,none); font-family:var(--paper-font-body1_-_font-family,inherit);
         }
-        h2 { font-size:16px; line-height:1.25; margin:0 0 8px; font-weight:600; }
+        h2 {
+          margin:0 0 8px; color:var(--primary-text-color);
+          font-size:var(--ha-tile-info-primary-font-size,var(--ha-font-size-m,14px));
+          font-weight:var(--ha-tile-info-primary-font-weight,var(--ha-font-weight-medium,500));
+          line-height:var(--ha-tile-info-primary-line-height,var(--ha-line-height-normal,1.5));
+          letter-spacing:var(--ha-tile-info-primary-letter-spacing,.1px);
+        }
         .rule { height:1px; background:var(--divider-color,#dedede); }
         .metrics { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:7px; padding:9px 0; }
         .metric { box-sizing:border-box; min-width:0; border:0; border-radius:13px; padding:8px 9px; background:var(--secondary-background-color,#f2f2f2); color:inherit; text-align:left; }
