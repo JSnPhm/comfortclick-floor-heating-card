@@ -1,6 +1,6 @@
 /*
  * ComfortClick floor-heating card
- * Version: 1.2.0
+ * Version: 1.3.0
  * No external frontend dependencies.
  */
 class ComfortClickFloorHeatingCard extends HTMLElement {
@@ -65,8 +65,7 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
           border:1px solid var(--ha-card-border-color,var(--divider-color,#dedede)); border-radius:18px;
           box-shadow:var(--ha-card-box-shadow,none); font-family:var(--paper-font-body1_-_font-family,inherit);
         }
-        .eyebrow { color:var(--secondary-text-color); font-size:10px; font-weight:700; letter-spacing:.065em; text-transform:uppercase; }
-        h2 { font-size:clamp(19px,5.2vw,22px); line-height:1.15; margin:4px 0 7px; font-weight:650; }
+        h2 { font-size:16px; line-height:1.25; margin:0 0 8px; font-weight:600; }
         .rule { height:1px; background:var(--divider-color,#dedede); }
         .metrics { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:7px; padding:9px 0; }
         .metric { box-sizing:border-box; min-width:0; border:0; border-radius:13px; padding:8px 9px; background:var(--secondary-background-color,#f2f2f2); color:inherit; text-align:left; }
@@ -88,7 +87,6 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
         }
       </style>
       <ha-card>
-        <div class="eyebrow">Är/Bör i fokus</div>
         <h2>${this._escape(title)}</h2>
         <div class="rule"></div>
         <div class="metrics">
