@@ -1,6 +1,6 @@
 /*
  * ComfortClick floor-heating card
- * Version: 1.10.0
+ * Version: 1.11.0
  * No external frontend dependencies.
  */
 class ComfortClickFloorHeatingCard extends HTMLElement {
@@ -38,7 +38,7 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
 
   _historyUrl() {
     const params = new URLSearchParams({
-      entity_id: [...new Set([this._config.temperature_entity, this._config.entity, this._config.demand_entity])].join(","),
+      entity_id: [...new Set([this._config.temperature_entity, this._config.demand_entity])].join(","),
       back: "1",
       start_date: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
     });
