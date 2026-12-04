@@ -1,6 +1,6 @@
 /*
  * ComfortClick floor-heating card
- * Version: 1.11.0
+ * Version: 1.12.0
  * No external frontend dependencies.
  */
 class ComfortClickFloorHeatingCard extends HTMLElement {
@@ -13,6 +13,9 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
     }
     if (typeof config.temperature_entity !== "string" || !/^sensor\.[a-z0-9_]+$/.test(config.temperature_entity)) {
       throw new Error("Set temperature_entity to the passive room-temperature sensor.");
+    }
+    if (typeof config.target_entity !== "string" || !/^sensor\.[a-z0-9_]+$/.test(config.target_entity)) {
+      throw new Error("Set target_entity to the passive setpoint-feedback sensor.");
     }
     this._config = config;
     this._root ??= this.attachShadow({ mode: "open" });
@@ -38,7 +41,7 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
 
   _historyUrl() {
     const params = new URLSearchParams({
-      entity_id: [...new Set([this._config.temperature_entity, this._config.demand_entity])].join(","),
+      entity_id: [...new Set([this._config.temperature_entity, this._config.target_entity, this._config.demand_entity])].join(","),
       back: "1",
       start_date: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
     });
