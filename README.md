@@ -1,6 +1,6 @@
 # ComfortClick Floor Heating Card
 
-A compact Home Assistant dashboard card for floor heating. It shows current temperature, target temperature and heating control value without inline adjustment buttons. Tap the target value to open the standard climate details. Open `Visa historik` to see temperature and control-value history in Home Assistant's History panel, where the date range can be changed.
+A compact Home Assistant dashboard card for floor heating. It shows current temperature, target temperature and heating control value without inline adjustment buttons. Its title matches the size of a standard climate tile. Tap the target value to open the standard climate details. Open `Visa historik` to see temperature and control-value history in Home Assistant's History panel, where the date range can be changed.
 
 ## Install
 
