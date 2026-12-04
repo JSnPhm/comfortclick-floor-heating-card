@@ -1,6 +1,6 @@
 /*
  * ComfortClick floor-heating card
- * Version: 1.7.0
+ * Version: 1.8.0
  * No external frontend dependencies.
  */
 class ComfortClickFloorHeatingCard extends HTMLElement {
@@ -38,7 +38,7 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
 
   _historyUrl() {
     const params = new URLSearchParams({
-      entity_id: [this._config.temperature_entity, this._config.demand_entity].join(","),
+      entity_id: [...new Set([this._config.temperature_entity, this._config.entity, this._config.demand_entity])].join(","),
       back: "1",
       start_date: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
     });
@@ -97,7 +97,7 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
       <ha-card>
         <div class="heading">
           <h2>${this._escape(title)}</h2>
-          <a class="history-link" href="${this._historyUrl()}" aria-label="Visa temperatur- och styrstorhetshistorik. Välj period i historikvyn" title="Visa historik">
+          <a class="history-link" href="${this._historyUrl()}" aria-label="Visa historik för Är, Bör och styrstorhet. Välj period i historikvyn" title="Visa historik">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3v18h17"/><path d="m7 15 4-4 4 3 5-7"/></svg>
           </a>
         </div>
