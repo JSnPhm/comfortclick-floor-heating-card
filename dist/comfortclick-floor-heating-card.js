@@ -1,6 +1,6 @@
 /*
- * ComfortClick floor-heating card
- * Version: 1.12.0
+ * ComfortClick dashboard cards
+ * Version: 1.13.0
  * No external frontend dependencies.
  */
 class ComfortClickFloorHeatingCard extends HTMLElement {
@@ -128,3 +128,155 @@ if (!customElements.get("comfortclick-floor-heating-card")) {
     description: "Compact Är/Bör/Styrstorhet card with a link to adjustable history.",
   });
 }
+
+/* A compact light tile with a separate favorite hit target inside the card. */
+class ComfortClickFavoriteLightCard extends HTMLElement {
+  setConfig(config) {
+    if (!config || typeof config.entity !== "string" || !/^light\.[a-z0-9_]+$/.test(config.entity)) {
+      throw new Error("Set entity to a Home Assistant light entity.");
+    }
+    if (typeof config.favorite_entity !== "string" || !/^input_boolean\.[a-z0-9_]+$/.test(config.favorite_entity)) {
+      throw new Error("Set favorite_entity to the light's favorite helper.");
+    }
+    if (typeof config.name !== "string" || !config.name.trim()) {
+      throw new Error("Set name to the light's display name.");
+    }
+    this._config = config;
+    this._root ??= this.attachShadow({ mode: "open" });
+    this._render();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    this._render();
+  }
+
+  getCardSize() {
+    return 1;
+  }
+
+  _render() {
+    if (!this._root || !this._config || !this._hass) return;
+    const light = this._hass.states[this._config.entity];
+    const favorite = this._hass.states[this._config.favorite_entity]?.state === "on";
+    const on = light?.state === "on";
+    const name = this._escape(this._config.name);
+    const state = light?.state === "unavailable" ? "Ej tillgänglig" : on ? "På" : "Av";
+    this._root.innerHTML = `
+      <style>
+        :host { display:block; min-width:0; }
+        ha-card {
+          box-sizing:border-box; width:100%; min-width:0; min-height:72px; padding:6px 5px 6px 10px;
+          display:grid; grid-template-columns:38px minmax(0,1fr) 40px; align-items:center; column-gap:8px;
+          color:var(--primary-text-color); background:var(--ha-card-background,var(--card-background-color,#fff));
+          border:1px solid var(--ha-card-border-color,var(--divider-color,#dedede)); border-radius:18px;
+          box-shadow:var(--ha-card-box-shadow,none); font-family:inherit;
+        }
+        .light-action {
+          display:flex; min-width:0; width:100%; min-height:56px; align-items:center; gap:9px; padding:0;
+          grid-column:1 / 3; grid-row:1;
+          border:0; border-radius:12px; background:transparent; color:inherit; font:inherit; text-align:left;
+          cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent;
+        }
+        .icon-wrap {
+          display:flex; width:38px; height:38px; flex:0 0 38px; align-items:center; justify-content:center;
+          border-radius:50%; color:${on ? "var(--state-light-active-color,#e4a900)" : "var(--secondary-text-color,#777)"};
+          background:${on ? "rgba(234,179,8,.16)" : "var(--secondary-background-color,rgba(0,0,0,.06))"};
+        }
+        ha-icon { --mdc-icon-size:22px; }
+        .text { display:grid; min-width:0; gap:2px; }
+        .name {
+          overflow:hidden; color:var(--ha-tile-info-primary-color,var(--primary-text-color)); text-overflow:ellipsis; white-space:nowrap;
+          font-size:var(--ha-tile-info-primary-font-size,var(--ha-font-size-m,14px));
+          font-weight:var(--ha-tile-info-primary-font-weight,var(--ha-font-weight-medium,500));
+          line-height:var(--ha-tile-info-primary-line-height,var(--ha-line-height-normal,1.5));
+          letter-spacing:var(--ha-tile-info-primary-letter-spacing,.1px);
+        }
+        .state {
+          overflow:hidden; color:var(--ha-tile-info-secondary-color,var(--secondary-text-color)); text-overflow:ellipsis; white-space:nowrap;
+          font-size:var(--ha-tile-info-secondary-font-size,var(--ha-font-size-s,12px));
+          font-weight:var(--ha-tile-info-secondary-font-weight,var(--ha-font-weight-normal,400));
+          line-height:var(--ha-tile-info-secondary-line-height,var(--ha-line-height-condensed,1.2));
+          letter-spacing:var(--ha-tile-info-secondary-letter-spacing,.4px);
+        }
+        .favorite {
+          display:flex; box-sizing:border-box; width:40px; height:44px; align-items:center; justify-content:center;
+          grid-column:3; grid-row:1;
+          border:0; border-radius:12px; color:${favorite ? "#d99a00" : "var(--secondary-text-color,#777)"};
+          background:transparent; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent;
+        }
+        .favorite:hover,.favorite:active { background:var(--secondary-background-color,rgba(0,0,0,.06)); }
+        .favorite ha-icon { --mdc-icon-size:20px; }
+        .light-action:active { background:var(--secondary-background-color,rgba(0,0,0,.06)); }
+        .light-action:focus-visible,.favorite:focus-visible { outline:2px solid var(--primary-color); outline-offset:-2px; }
+        .favorite[aria-pressed="true"] { color:#d99a00; }
+        @media (max-width:380px) {
+          ha-card { grid-template-columns:34px minmax(0,1fr) 38px; column-gap:6px; padding-left:8px; }
+          .icon-wrap { width:34px; height:34px; flex-basis:34px; }
+          .favorite { width:38px; }
+        }
+      </style>
+      <ha-card>
+        <button class="light-action" type="button" aria-label="${name}, ${state}. Tryck för att växla. Håll in för fler inställningar">
+          <span class="icon-wrap"><ha-icon icon="${on ? "mdi:lightbulb" : "mdi:lightbulb-outline"}" aria-hidden="true"></ha-icon></span>
+          <span class="text"><span class="name">${name}</span><span class="state">${state}${light?.attributes?.brightness != null ? ` · ${Math.round(Number(light.attributes.brightness) / 255 * 100)} %` : ""}</span></span>
+        </button>
+        <button class="favorite" type="button" aria-label="${favorite ? "Ta bort" : "Lägg till"} ${name} ${favorite ? "från" : "som"} favorit" aria-pressed="${favorite}" title="${favorite ? "Ta bort favorit" : "Lägg till favorit"}">
+          <ha-icon icon="${favorite ? "mdi:star" : "mdi:star-outline"}" aria-hidden="true"></ha-icon>
+        </button>
+      </ha-card>`;
+
+    const lightButton = this._root.querySelector(".light-action");
+    const favoriteButton = this._root.querySelector(".favorite");
+    let holdTimer;
+    let held = false;
+    lightButton.addEventListener("pointerdown", () => {
+      held = false;
+      holdTimer = window.setTimeout(() => {
+        held = true;
+        this._openMoreInfo();
+      }, 500);
+    });
+    const stopHold = () => window.clearTimeout(holdTimer);
+    lightButton.addEventListener("pointerup", stopHold);
+    lightButton.addEventListener("pointerleave", stopHold);
+    lightButton.addEventListener("pointercancel", stopHold);
+    lightButton.addEventListener("contextmenu", (event) => event.preventDefault());
+    lightButton.addEventListener("click", (event) => {
+      if (held) {
+        held = false;
+        event.preventDefault();
+        return;
+      }
+      this._hass.callService("light", "toggle", { entity_id: this._config.entity });
+    });
+    favoriteButton.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      this._hass.callService("input_boolean", "toggle", { entity_id: this._config.favorite_entity });
+    });
+  }
+
+  _openMoreInfo() {
+    this.dispatchEvent(new CustomEvent("hass-more-info", {
+      detail: { entityId: this._config.entity },
+      bubbles: true,
+      composed: true
+    }));
+  }
+
+  _escape(value) {
+    return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+  }
+}
+
+if (!customElements.get("comfortclick-favorite-light-card")) {
+  customElements.define("comfortclick-favorite-light-card", ComfortClickFavoriteLightCard);
+  window.customCards = window.customCards || [];
+  window.customCards.push({
+    type: "comfortclick-favorite-light-card",
+    name: "ComfortClick favorite light",
+    description: "Compact light tile with an in-card Favorite star.",
+  });
+}
+
