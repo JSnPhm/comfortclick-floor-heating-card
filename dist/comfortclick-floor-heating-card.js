@@ -129,7 +129,7 @@ if (!customElements.get("comfortclick-floor-heating-card")) {
   });
 }
 
-/* A compact light tile with a separate favorite hit target inside the card. */
+/* A compact light tile with an integrated favorite hit target. */
 class ComfortClickFavoriteLightCard extends HTMLElement {
   setConfig(config) {
     if (!config || typeof config.entity !== "string" || !/^light\.[a-z0-9_]+$/.test(config.entity)) {
@@ -166,27 +166,28 @@ class ComfortClickFavoriteLightCard extends HTMLElement {
       <style>
         :host { display:block; min-width:0; }
         ha-card {
-          box-sizing:border-box; width:100%; min-width:0; min-height:72px; padding:6px 5px 6px 10px;
-          display:grid; grid-template-columns:38px minmax(0,1fr) 40px; align-items:center; column-gap:8px;
+          box-sizing:border-box; width:100%; min-width:0; min-height:82px; padding:7px 4px 7px 8px;
+          display:grid; grid-template-columns:32px minmax(0,1fr) 40px; align-items:center; column-gap:6px;
           color:var(--primary-text-color); background:var(--ha-card-background,var(--card-background-color,#fff));
           border:1px solid var(--ha-card-border-color,var(--divider-color,#dedede)); border-radius:18px;
           box-shadow:var(--ha-card-box-shadow,none); font-family:inherit;
         }
         .light-action {
-          display:flex; min-width:0; width:100%; min-height:56px; align-items:center; gap:9px; padding:0;
+          display:flex; min-width:0; width:100%; min-height:66px; align-items:center; gap:7px; padding:0;
           grid-column:1 / 3; grid-row:1;
           border:0; border-radius:12px; background:transparent; color:inherit; font:inherit; text-align:left;
           cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent;
         }
         .icon-wrap {
-          display:flex; width:38px; height:38px; flex:0 0 38px; align-items:center; justify-content:center;
+          display:flex; width:32px; height:32px; flex:0 0 32px; align-items:center; justify-content:center;
           border-radius:50%; color:${on ? "var(--state-light-active-color,#e4a900)" : "var(--secondary-text-color,#777)"};
           background:${on ? "rgba(234,179,8,.16)" : "var(--secondary-background-color,rgba(0,0,0,.06))"};
         }
         ha-icon { --mdc-icon-size:22px; }
         .text { display:grid; min-width:0; gap:2px; }
         .name {
-          overflow:hidden; color:var(--ha-tile-info-primary-color,var(--primary-text-color)); text-overflow:ellipsis; white-space:nowrap;
+          display:-webkit-box; overflow:hidden; color:var(--ha-tile-info-primary-color,var(--primary-text-color));
+          -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow-wrap:anywhere; hyphens:auto;
           font-size:var(--ha-tile-info-primary-font-size,var(--ha-font-size-m,14px));
           font-weight:var(--ha-tile-info-primary-font-weight,var(--ha-font-weight-medium,500));
           line-height:var(--ha-tile-info-primary-line-height,var(--ha-line-height-normal,1.5));
@@ -211,15 +212,15 @@ class ComfortClickFavoriteLightCard extends HTMLElement {
         .light-action:focus-visible,.favorite:focus-visible { outline:2px solid var(--primary-color); outline-offset:-2px; }
         .favorite[aria-pressed="true"] { color:#d99a00; }
         @media (max-width:380px) {
-          ha-card { grid-template-columns:34px minmax(0,1fr) 38px; column-gap:6px; padding-left:8px; }
-          .icon-wrap { width:34px; height:34px; flex-basis:34px; }
+          ha-card { grid-template-columns:30px minmax(0,1fr) 38px; column-gap:5px; padding-left:7px; }
+          .icon-wrap { width:30px; height:30px; flex-basis:30px; }
           .favorite { width:38px; }
         }
       </style>
       <ha-card>
         <button class="light-action" type="button" aria-label="${name}, ${state}. Tryck för att växla. Håll in för fler inställningar">
           <span class="icon-wrap"><ha-icon icon="${on ? "mdi:lightbulb" : "mdi:lightbulb-outline"}" aria-hidden="true"></ha-icon></span>
-          <span class="text"><span class="name">${name}</span><span class="state">${state}${light?.attributes?.brightness != null ? ` · ${Math.round(Number(light.attributes.brightness) / 255 * 100)} %` : ""}</span></span>
+          <span class="text"><span class="name" lang="sv">${name}</span><span class="state">${state}${light?.attributes?.brightness != null ? ` · ${Math.round(Number(light.attributes.brightness) / 255 * 100)} %` : ""}</span></span>
         </button>
         <button class="favorite" type="button" aria-label="${favorite ? "Ta bort" : "Lägg till"} ${name} ${favorite ? "från" : "som"} favorit" aria-pressed="${favorite}" title="${favorite ? "Ta bort favorit" : "Lägg till favorit"}">
           <ha-icon icon="${favorite ? "mdi:star" : "mdi:star-outline"}" aria-hidden="true"></ha-icon>
