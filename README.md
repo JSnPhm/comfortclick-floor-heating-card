@@ -1,4 +1,4 @@
-# ComfortClick Floor Heating Card
+# ComfortClick Home Assistant Cards
 
 A compact Home Assistant dashboard tile for floor heating, sized to match the measured 56 px height of a standard climate tile. It shows current temperature, target and Styrstorhet in one line beneath the title, without separate Är/Bör labels or colored value panels. The title matches a standard climate tile's primary text, and all other text matches its secondary state text. Tap the tile to open standard climate details and adjust the target. Tap the graph icon to see long-term Är, Bör and control-value history in Home Assistant's History panel, where the date range can be changed. The climate entity is omitted because it adds a duplicate current-temperature curve along with the target curve; passive feedback sensors supply Är and Bör separately. The graph action has a 44 px touch target.
 
@@ -23,8 +23,24 @@ The `temperature_entity` and `target_entity` must be numeric passive sensors for
 
 When a new version is published to this repository, update the card from Home Assistant's Marketplace updates page. The dashboard card configuration remains the same.
 
+## Favorite light card
+
+This package also includes `custom:comfortclick-favorite-light-card`, a compact light tile with a small star inside the same card. Tapping the light area toggles the light; holding it opens the regular Home Assistant details. Tapping the star adds or removes the light from Favorites without changing the light.
+
+```yaml
+type: custom:comfortclick-favorite-light-card
+entity: light.your_light
+favorite_entity: input_boolean.your_light_favorite
+name: Downlights
+icon: mdi:lightbulb
+color: amber
+```
+
+The favorite helper is an ordinary Home Assistant `input_boolean`. The included dashboard deployer creates it once and preserves its selection across future updates. No separate star card is needed.
+
 ## Compatibility
 
 Home Assistant Core 2026.11 or newer. No external frontend dependencies.
 
 This is a community project and is not reviewed or supported by Home Assistant.
+
