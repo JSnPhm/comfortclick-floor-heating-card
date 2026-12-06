@@ -21,7 +21,7 @@ The `temperature_entity` and `target_entity` must be numeric passive sensors for
 
 ## Updates
 
-When a new version is published to this repository, update the card from Home Assistant's Marketplace updates page. The dashboard card configuration remains the same.
+When a new version is published to this repository, update the card from Home Assistant's Marketplace updates page. The dashboard card configuration remains the same. In the Allrum/kök LVP detail popup, the target slider shows one-degree tick marks and follows the entity's configured 1 °C step.
 
 ## Favorite cards
 
