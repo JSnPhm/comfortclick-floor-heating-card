@@ -23,9 +23,11 @@ The `temperature_entity` and `target_entity` must be numeric passive sensors for
 
 When a new version is published to this repository, update the card from Home Assistant's Marketplace updates page. The dashboard card configuration remains the same.
 
-## Favorite light card
+## Favorite cards
 
-This package also includes `custom:comfortclick-favorite-light-card`, a compact light tile with a small star inside the same card. Tapping the light area toggles the light; holding it opens the regular Home Assistant details. Tapping the star first asks for confirmation before adding or removing the light from Favorites. Cancel leaves the favorite selection unchanged; confirming changes only its `input_boolean` helper and never changes the light.
+This package includes `custom:comfortclick-favorite-light-card` for lamps and `custom:comfortclick-favorite-card` for other existing Lovelace cards. The generic wrapper keeps the wrapped card's controls and appearance, adding a small star inside the same card. The compact floor-heating card can also show its own star beside the history control.
+
+Tapping a star asks for confirmation before adding or removing that item from Favorites. Cancel leaves the selection unchanged; confirming changes only its `input_boolean` helper and never triggers the wrapped control. The Favorites section can show the same card while its helper is on.
 
 ```yaml
 type: custom:comfortclick-favorite-light-card
@@ -36,7 +38,21 @@ icon: mdi:lightbulb
 color: amber
 ```
 
-The favorite helper is an ordinary Home Assistant `input_boolean`. The included dashboard deployer creates it once and preserves its selection across future updates. No separate star card is needed.
+The generic wrapper keeps the original card configuration nested:
+
+```yaml
+type: custom:comfortclick-favorite-card
+entity: cover.your_awning
+favorite_entity: input_boolean.your_awning_favorite
+name: Markis
+card:
+  type: tile
+  entity: cover.your_awning
+  features:
+    - type: cover-open-close
+```
+
+For `custom:comfortclick-floor-heating-card`, set `favorite_entity` directly on the card. Favorite helpers are ordinary Home Assistant `input_boolean` entities. The included bounded dashboard deployer creates missing helpers and preserves existing selections. No separate star card is needed.
 
 ## Compatibility
 
