@@ -25,7 +25,7 @@ When a new version is published to this repository, update the card from Home As
 
 ## Favorite light card
 
-This package also includes `custom:comfortclick-favorite-light-card`, a compact light tile with a small star inside the same card. Tapping the light area toggles the light; holding it opens the regular Home Assistant details. Tapping the star adds or removes the light from Favorites without changing the light.
+This package also includes `custom:comfortclick-favorite-light-card`, a compact light tile with a small star inside the same card. Tapping the light area toggles the light; holding it opens the regular Home Assistant details. Tapping the star first asks for confirmation before adding or removing the light from Favorites. Cancel leaves the favorite selection unchanged; confirming changes only its `input_boolean` helper and never changes the light.
 
 ```yaml
 type: custom:comfortclick-favorite-light-card
