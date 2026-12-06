@@ -1,6 +1,8 @@
 # ComfortClick Home Assistant Cards
 
-A compact Home Assistant dashboard tile for floor heating, sized to match the measured 56 px height of a standard climate tile. It shows current temperature, target and Styrstorhet in one line beneath the title. Tap the tile to open a mobile bottom sheet inspired by the LVP detail panel: a blue climate-style tile with a target slider, plus clear Är and Styrstorhet readings. The heating-only mode selector is omitted. The slider uses the climate entity's configured step and sends a target only after the user finishes moving it. Tap the graph icon to see long-term Är, Bör and control-value history in Home Assistant's History panel, where the date range can be changed. The climate entity is omitted because it adds a duplicate current-temperature curve along with the target curve; passive feedback sensors supply Är and Bör separately. The graph action has a 44 px touch target.
+A compact Home Assistant dashboard tile for floor heating, sized to match the measured 56 px height of a standard climate tile. It shows current temperature, target and Styrstorhet beneath the title. Tap the tile to open a blue bottom sheet where the actual room temperature is prominent, Börvärde is secondary and Styrstorhet remains visible. Its smooth target slider follows the climate entity's configured step and sends a target only after the user finishes moving it. The heating-only mode selector is omitted. Tap the graph icon to see long-term Är, Bör and control-value history in Home Assistant's History panel, where the date range can be changed. The climate entity is omitted because it adds a duplicate current-temperature curve along with the target curve; passive feedback sensors supply Är and Bör separately. The graph action has a 44 px touch target.
+
+This bundle also includes `custom:comfortclick-lvp-control-card` for the Allrum/kök LVP detail popup. It uses the same temperature hierarchy and smooth slider, and keeps driftläge, fläkthastighet, swing and the Matning switch together. The target step comes from the climate entity (1 °C for the LVP); no tick dots are shown.
 
 ## Install
 
@@ -21,7 +23,7 @@ The `temperature_entity` and `target_entity` must be numeric passive sensors for
 
 ## Updates
 
-When a new version is published to this repository, update the card from Home Assistant's Marketplace updates page. The dashboard card configuration remains the same. In the Allrum/kök LVP detail popup, the target slider shows one-degree tick marks and follows the entity's configured 1 °C step.
+When a new version is published to this repository, update the card from Home Assistant's Marketplace updates page. The floor-heating card configuration remains the same. The Allrum/kök LVP popup uses `custom:comfortclick-lvp-control-card` with its existing climate and supply entities; it reads the configured 1 °C step and shows the actual room temperature before the smaller target control.
 
 ## Favorite cards
 
