@@ -1,6 +1,6 @@
 # ComfortClick Home Assistant Cards
 
-A compact Home Assistant dashboard tile for floor heating, sized to match the measured 56 px height of a standard climate tile. It shows current temperature, target and Styrstorhet in one line beneath the title, without separate Är/Bör labels or colored value panels. The title matches a standard climate tile's primary text, and all other text matches its secondary state text. Tap the tile to open standard climate details and adjust the target. Tap the graph icon to see long-term Är, Bör and control-value history in Home Assistant's History panel, where the date range can be changed. The climate entity is omitted because it adds a duplicate current-temperature curve along with the target curve; passive feedback sensors supply Är and Bör separately. The graph action has a 44 px touch target.
+A compact Home Assistant dashboard tile for floor heating, sized to match the measured 56 px height of a standard climate tile. It shows current temperature, target and Styrstorhet in one line beneath the title. Tap the tile to open a mobile bottom sheet inspired by the LVP detail panel: a blue climate-style tile with a target slider, plus clear Är and Styrstorhet readings. The heating-only mode selector is omitted. The slider uses the climate entity's configured step and sends a target only after the user finishes moving it. Tap the graph icon to see long-term Är, Bör and control-value history in Home Assistant's History panel, where the date range can be changed. The climate entity is omitted because it adds a duplicate current-temperature curve along with the target curve; passive feedback sensors supply Är and Bör separately. The graph action has a 44 px touch target.
 
 ## Install
 
@@ -52,10 +52,11 @@ card:
     - type: cover-open-close
 ```
 
-For `custom:comfortclick-floor-heating-card`, set `favorite_entity` directly on the card. Favorite helpers are ordinary Home Assistant `input_boolean` entities. The included bounded dashboard deployer creates missing helpers and preserves existing selections. No separate star card is needed. The compact card opens a focused Är/Bör/Styrstorhet dialog on tap, with +/- setpoint controls and no heat/cool mode selector. `card_background` optionally sets the inner card surface to an `rgb()` or `rgba()` color.
+For `custom:comfortclick-floor-heating-card`, set `favorite_entity` directly on the card. Favorite helpers are ordinary Home Assistant `input_boolean` entities. The included bounded dashboard deployer creates missing helpers and preserves existing selections. No separate star card is needed. The compact card opens the climate-style bottom sheet on tap, with a temperature slider and Är/Styrstorhet readings. `card_background` optionally sets the inner card surface to an `rgb()` or `rgba()` color.
 
 ## Compatibility
 
 Home Assistant Core 2026.11 or newer. No external frontend dependencies.
 
 This is a community project and is not reviewed or supported by Home Assistant.
+
