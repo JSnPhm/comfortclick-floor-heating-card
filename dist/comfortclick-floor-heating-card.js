@@ -1,6 +1,6 @@
 /*
  * ComfortClick dashboard cards
- * Version: 1.15.0
+ * Version: 1.16.0
  * No external frontend dependencies.
  */
 class ComfortClickFloorHeatingCard extends HTMLElement {
@@ -20,15 +20,20 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
     if (config.favorite_entity !== undefined && (typeof config.favorite_entity !== "string" || !/^input_boolean\.[a-z0-9_]+$/.test(config.favorite_entity))) {
       throw new Error("Set favorite_entity to this card's input_boolean favorite helper.");
     }
+    if (config.card_background !== undefined && (typeof config.card_background !== "string" || !/^rgba?\([\d\s.,%]+\)$/.test(config.card_background))) {
+      throw new Error("Set card_background to a plain rgb() or rgba() color.");
+    }
     this._config = config;
     this._favoriteDialogOpen = false;
+    this._heatingDialogOpen = false;
+    this._pendingTarget = null;
     this._root ??= this.attachShadow({ mode: "open" });
     this._render();
   }
 
   set hass(hass) {
     this._hass = hass;
-    if (this._favoriteDialogOpen) return;
+    if (this._favoriteDialogOpen || this._heatingDialogOpen) return;
     this._render();
   }
 
@@ -53,12 +58,31 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
     return `/history?${params.toString()}`;
   }
 
-  _openClimateDetails() {
-    this.dispatchEvent(new CustomEvent("hass-more-info", {
-      detail: { entityId: this._config.entity },
-      bubbles: true,
-      composed: true
-    }));
+  _openHeatingDialog(climate) {
+    const dialog = this._root.querySelector("dialog.heating-dialog");
+    if (!dialog || typeof dialog.showModal !== "function") return;
+    this._pendingTarget = Number(climate?.attributes?.temperature);
+    this._heatingDialogOpen = true;
+    dialog.showModal();
+    this._root.querySelector("button.target-minus")?.focus();
+  }
+
+  _adjustTarget(climate, delta) {
+    const attributes = climate?.attributes ?? {};
+    const step = Number(attributes.target_temp_step) > 0 ? Number(attributes.target_temp_step) : 0.5;
+    const current = Number.isFinite(this._pendingTarget) ? this._pendingTarget : Number(attributes.temperature);
+    if (!Number.isFinite(current)) return;
+    const minimum = Number.isFinite(Number(attributes.min_temp)) ? Number(attributes.min_temp) : -Infinity;
+    const maximum = Number.isFinite(Number(attributes.max_temp)) ? Number(attributes.max_temp) : Infinity;
+    const raw = current + delta * step;
+    const precision = Math.min(3, Math.max((String(step).split(".")[1] || "").length, (String(current).split(".")[1] || "").length));
+    const factor = 10 ** precision;
+    const next = Math.min(maximum, Math.max(minimum, Math.round(raw * factor) / factor));
+    if (next === current) return;
+    this._pendingTarget = next;
+    const value = this._root.querySelector(".target-adjust-value");
+    if (value) value.textContent = `${this._format(next)} °C`;
+    this._hass.callService("climate", "set_temperature", { entity_id: this._config.entity, temperature: next });
   }
 
   _render() {
@@ -68,13 +92,14 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
     const demandState = this._hass.states[this._config.demand_entity];
     const title = this._config.name || "Golvvärme";
     const favorite = this._config.favorite_entity && this._hass.states[this._config.favorite_entity]?.state === "on";
+    const cardBackground = this._config.card_background || "var(--ha-card-background,var(--card-background-color,#fff))";
 
     this._root.innerHTML = `
       <style>
         :host { display:block; min-width:0; }
         ha-card {
           box-sizing:border-box; width:100%; min-width:0; height:56px; padding:0 8px;
-          color:var(--primary-text-color); background:var(--ha-card-background,var(--card-background-color,#fff));
+          color:var(--primary-text-color); background:${cardBackground};
           border:1px solid var(--ha-card-border-color,var(--divider-color,#dedede)); border-radius:18px;
           box-shadow:var(--ha-card-box-shadow,none); font-family:inherit;
           color:var(--ha-tile-info-secondary-color,var(--primary-text-color));
@@ -105,6 +130,20 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
         .history-link:active { background:var(--secondary-background-color,#f2f2f2); }
         .favorite:active { background:var(--secondary-background-color,#f2f2f2); }
         .favorite-dialog { box-sizing:border-box; width:min(400px,calc(100vw - 40px)); max-width:none; padding:0; overflow:hidden; color:var(--primary-text-color); background:var(--ha-card-background,var(--card-background-color,#fff)); border:1px solid var(--ha-card-border-color,var(--divider-color,#dedede)); border-radius:24px; box-shadow:0 12px 40px rgba(0,0,0,.24); font-family:inherit; }
+        .heating-dialog { box-sizing:border-box; width:min(360px,calc(100vw - 40px)); max-width:none; padding:0; overflow:hidden; color:var(--primary-text-color); background:${cardBackground}; border:1px solid var(--ha-card-border-color,var(--divider-color,#dedede)); border-radius:24px; box-shadow:0 12px 40px rgba(0,0,0,.24); font-family:inherit; }
+        .heating-dialog::backdrop { background:rgba(0,0,0,.36); backdrop-filter:blur(2px); }
+        .heating-content { padding:24px; }
+        .heating-title { margin:0 0 18px; color:var(--ha-tile-info-primary-color,var(--primary-text-color)); font-size:var(--ha-tile-info-primary-font-size,var(--ha-font-size-m,14px)); font-weight:var(--ha-tile-info-primary-font-weight,var(--ha-font-weight-medium,500)); line-height:1.4; }
+        .heating-reading { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-bottom:18px; }
+        .reading { min-width:0; padding:10px 8px; border-radius:14px; background:rgba(255,255,255,.55); }
+        .reading-label { display:block; margin-bottom:4px; color:var(--secondary-text-color); font-size:12px; }
+        .reading-value { display:block; overflow:hidden; color:var(--primary-text-color); font-size:15px; font-weight:500; text-overflow:ellipsis; white-space:nowrap; }
+        .target-adjust { display:grid; grid-template-columns:48px minmax(0,1fr) 48px; align-items:center; gap:10px; }
+        .target-adjust button { width:48px; height:48px; border:0; border-radius:14px; color:var(--primary-text-color); background:rgba(255,255,255,.72); font-size:25px; cursor:pointer; touch-action:manipulation; }
+        .target-adjust-value { color:var(--primary-text-color); font-size:20px; font-weight:500; text-align:center; font-variant-numeric:tabular-nums; }
+        .heating-actions { display:flex; justify-content:flex-end; margin-top:18px; }
+        .heating-close { min-width:84px; min-height:44px; padding:0 16px; border:0; border-radius:22px; color:var(--primary-color); background:rgba(255,255,255,.72); font:inherit; cursor:pointer; touch-action:manipulation; }
+        .target-adjust button:focus-visible,.heating-close:focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
         .favorite-dialog::backdrop { background:rgba(0,0,0,.36); backdrop-filter:blur(2px); }
         .dialog-content { padding:24px; }
         .dialog-title { margin:0 0 12px; font-size:22px; font-weight:500; line-height:1.3; }
@@ -126,12 +165,34 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
           <a class="history-link" href="${this._historyUrl()}" aria-label="Visa historik för Är, Bör och styrstorhet. Välj period i historikvyn" title="Visa historik">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3v18h17"/><path d="m7 15 4-4 4 3 5-7"/></svg>
           </a>
+          <dialog class="heating-dialog" aria-labelledby="heating-dialog-title">
+            <div class="heating-content">
+              <h2 class="heating-title" id="heating-dialog-title">${this._escape(title)}</h2>
+              <div class="heating-reading">
+                <div class="reading"><span class="reading-label">Är</span><span class="reading-value">${this._format(attributes.current_temperature)} °C</span></div>
+                <div class="reading"><span class="reading-label">Bör</span><span class="reading-value target-value">${this._format(attributes.temperature)} °C</span></div>
+                <div class="reading"><span class="reading-label">Styrstorhet</span><span class="reading-value">${this._format(demandState?.state ?? attributes.command_value, 0)} %</span></div>
+              </div>
+              <div class="target-adjust"><button class="target-minus" type="button" aria-label="Sänk börvärdet">−</button><span class="target-adjust-value" aria-live="polite">${this._format(attributes.temperature)} °C</span><button class="target-plus" type="button" aria-label="Höj börvärdet">+</button></div>
+              <div class="heating-actions"><button class="heating-close" type="button">Stäng</button></div>
+            </div>
+          </dialog>
           ${this._config.favorite_entity ? `<button class="favorite" type="button" aria-label="${favorite ? "Ta bort" : "Lägg till"} ${this._escape(title)} ${favorite ? "från" : "som"} favorit" aria-pressed="${favorite}" title="${favorite ? "Ta bort favorit" : "Lägg till favorit"}"><ha-icon icon="${favorite ? "mdi:star" : "mdi:star-outline"}" aria-hidden="true"></ha-icon></button>
           <dialog class="favorite-dialog" aria-labelledby="favorite-dialog-title" aria-describedby="favorite-dialog-message"><div class="dialog-content"><h2 class="dialog-title" id="favorite-dialog-title">${favorite ? "Ta bort favorit?" : "Lägg till favorit?"}</h2><p class="dialog-message" id="favorite-dialog-message">${favorite ? `Vill du ta bort ${this._escape(title)} från Favoriter?` : `Vill du lägga till ${this._escape(title)} i Favoriter?`}</p><div class="dialog-actions"><button class="dialog-cancel" type="button">Avbryt</button><button class="dialog-confirm" type="button">${favorite ? "Ta bort" : "Lägg till"}</button></div></div></dialog>` : ""}
         </div>
       </ha-card>`;
 
-    this._root.querySelector("button.tile-main")?.addEventListener("click", () => this._openClimateDetails());
+    const heatingDialog = this._root.querySelector("dialog.heating-dialog");
+    const finishHeatingDialog = () => {
+      this._heatingDialogOpen = false;
+      this._pendingTarget = null;
+      this._render();
+    };
+    this._root.querySelector("button.tile-main")?.addEventListener("click", () => this._openHeatingDialog(climate));
+    this._root.querySelector("button.target-minus")?.addEventListener("click", () => this._adjustTarget(climate, -1));
+    this._root.querySelector("button.target-plus")?.addEventListener("click", () => this._adjustTarget(climate, 1));
+    this._root.querySelector("button.heating-close")?.addEventListener("click", () => heatingDialog.close());
+    heatingDialog?.addEventListener("close", finishHeatingDialog);
     const favoriteButton = this._root.querySelector("button.favorite");
     const favoriteDialog = this._root.querySelector("dialog.favorite-dialog");
     const finishFavoriteDialog = () => { this._favoriteDialogOpen = false; this._render(); };
