@@ -1,6 +1,6 @@
 /*
  * ComfortClick dashboard cards
- * Version: 1.17.0
+ * Version: 1.18.0
  * No external frontend dependencies.
  */
 class ComfortClickFloorHeatingCard extends HTMLElement {
@@ -224,6 +224,9 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
     });
     targetRange?.addEventListener("change", (event) => this._commitTarget(climate, event.currentTarget.value));
     this._root.querySelector("button.sheet-close")?.addEventListener("click", () => heatingDialog.close());
+    heatingDialog?.addEventListener("click", (event) => {
+      if (event.target === heatingDialog) heatingDialog.close();
+    });
     heatingDialog?.addEventListener("close", finishHeatingDialog);
     const favoriteButton = this._root.querySelector("button.favorite");
     const favoriteDialog = this._root.querySelector("dialog.favorite-dialog");
