@@ -1,6 +1,6 @@
 /*
  * ComfortClick dashboard cards
- * Version: 1.18.0
+ * Version: 1.19.0
  * No external frontend dependencies.
  */
 class ComfortClickFloorHeatingCard extends HTMLElement {
@@ -146,21 +146,21 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
         .heating-header { display:grid; grid-template-columns:40px minmax(0,1fr) 40px; align-items:center; gap:8px; margin:0 2px 18px; }
         .heating-header h2 { min-width:0; overflow:hidden; margin:0; color:var(--primary-text-color); font-size:var(--ha-font-size-xl,20px); font-weight:var(--ha-font-weight-medium,500); line-height:1.3; text-overflow:ellipsis; white-space:nowrap; }
         .sheet-close { width:40px; height:40px; border:0; border-radius:50%; color:var(--primary-text-color); background:transparent; font-size:28px; line-height:1; cursor:pointer; touch-action:manipulation; }
-        .heating-panel { box-sizing:border-box; padding:16px; color:var(--primary-text-color); background:${cardBackground}; border:1px solid rgba(255,255,255,.92); border-radius:20px; box-shadow:0 6px 20px rgba(32,90,138,.13); }
-        .heating-summary { display:grid; grid-template-columns:28px minmax(0,1fr) auto; align-items:center; gap:10px; margin-bottom:14px; }
-        .heating-icon { width:24px; height:24px; color:var(--secondary-text-color); }
-        .heating-copy { min-width:0; }
-        .heating-name { overflow:hidden; color:var(--ha-tile-info-primary-color,var(--primary-text-color)); font-size:var(--ha-tile-info-primary-font-size,var(--ha-font-size-m,14px)); font-weight:var(--ha-tile-info-primary-font-weight,var(--ha-font-weight-medium,500)); text-overflow:ellipsis; white-space:nowrap; }
-        .heating-state { margin-top:2px; color:var(--ha-tile-info-secondary-color,var(--secondary-text-color)); font-size:var(--ha-tile-info-secondary-font-size,var(--ha-font-size-s,12px)); font-weight:var(--ha-tile-info-secondary-font-weight,var(--ha-font-weight-normal,400)); font-variant-numeric:tabular-nums; }
-        .target-value { color:var(--primary-text-color); font-size:var(--ha-tile-info-primary-font-size,var(--ha-font-size-m,14px)); font-weight:var(--ha-font-weight-medium,500); font-variant-numeric:tabular-nums; white-space:nowrap; }
-        .target-range { display:block; width:100%; height:58px; margin:0; appearance:none; border:0; border-radius:18px; outline:none; background:linear-gradient(to right, #a5a9ac 0%, #a5a9ac ${targetPercent}%, #dce5ec ${targetPercent}%, #dce5ec 100%); cursor:pointer; touch-action:pan-y; }
-        .target-range::-webkit-slider-thumb { width:24px; height:46px; appearance:none; border:0; border-radius:12px; background:#fff; box-shadow:0 1px 5px rgba(0,0,0,.18); }
-        .target-range::-moz-range-thumb { width:24px; height:46px; border:0; border-radius:12px; background:#fff; box-shadow:0 1px 5px rgba(0,0,0,.18); }
+        .heating-panel { box-sizing:border-box; padding:18px; color:var(--primary-text-color); background:${cardBackground}; border:1px solid rgba(255,255,255,.92); border-radius:20px; box-shadow:0 6px 20px rgba(32,90,138,.13); }
+        .actual-reading { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:0 2px 16px; border-bottom:1px solid var(--divider-color,#d7e2eb); }
+        .actual-label { display:block; color:var(--secondary-text-color); font-size:var(--ha-font-size-s,12px); font-weight:var(--ha-font-weight-medium,500); letter-spacing:.02em; }
+        .actual-value { display:block; margin-top:3px; color:var(--primary-text-color); font-size:30px; font-weight:var(--ha-font-weight-medium,500); line-height:1.12; font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
+        .actual-icon { width:24px; height:24px; color:var(--secondary-text-color); }
+        .target-heading { display:flex; align-items:baseline; justify-content:space-between; gap:12px; padding:14px 2px 10px; }
+        .target-label { color:var(--secondary-text-color); font-size:var(--ha-font-size-s,12px); font-weight:var(--ha-font-weight-medium,500); letter-spacing:.02em; }
+        .target-value { color:var(--secondary-text-color); font-size:var(--ha-font-size-m,14px); font-weight:var(--ha-font-weight-medium,500); font-variant-numeric:tabular-nums; white-space:nowrap; }
+        .target-range { display:block; width:100%; height:48px; margin:0; padding:0; appearance:none; border:0; border-radius:16px; outline:none; background:linear-gradient(to right, #7d8a92 0%, #7d8a92 ${targetPercent}%, #dce5ec ${targetPercent}%, #dce5ec 100%); cursor:pointer; touch-action:pan-y; }
+        .target-range::-webkit-slider-thumb { width:26px; height:38px; appearance:none; border:2px solid rgba(255,255,255,.95); border-radius:14px; background:#fff; box-shadow:0 1px 5px rgba(0,0,0,.16); }
+        .target-range::-moz-range-thumb { width:22px; height:34px; border:2px solid rgba(255,255,255,.95); border-radius:14px; background:#fff; box-shadow:0 1px 5px rgba(0,0,0,.16); }
         .target-range:focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
-        .heating-readings { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:12px; }
-        .reading { min-width:0; padding:10px 12px; border-radius:14px; background:rgba(255,255,255,.58); }
-        .reading-label { display:block; margin-bottom:3px; color:var(--secondary-text-color); font-size:var(--ha-font-size-s,12px); }
-        .reading-value { display:block; overflow:hidden; color:var(--primary-text-color); font-size:var(--ha-tile-info-primary-font-size,var(--ha-font-size-m,14px)); font-weight:var(--ha-font-weight-medium,500); font-variant-numeric:tabular-nums; text-overflow:ellipsis; white-space:nowrap; }
+        .heating-readings { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:14px; padding:12px 2px 0; border-top:1px solid var(--divider-color,#d7e2eb); }
+        .reading-label { color:var(--secondary-text-color); font-size:var(--ha-font-size-s,12px); font-weight:var(--ha-font-weight-medium,500); }
+        .reading-value { color:var(--primary-text-color); font-size:var(--ha-font-size-m,14px); font-weight:var(--ha-font-weight-medium,500); font-variant-numeric:tabular-nums; white-space:nowrap; }
         .heating-close:focus-visible,.sheet-close:focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
         @media (min-width:600px) { .heating-dialog { inset:50% auto auto 50%; width:min(480px,calc(100vw - 40px)); max-height:calc(100dvh - 40px); margin:0; border:1px solid var(--ha-card-border-color,var(--divider-color,#dedede)); border-radius:24px; transform:translate(-50%,-50%); } .heating-content { padding:14px 18px 22px; } }
         .favorite-dialog::backdrop { background:rgba(0,0,0,.36); backdrop-filter:blur(2px); }
@@ -189,16 +189,13 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
               <div class="sheet-handle" aria-hidden="true"></div>
               <div class="heating-header"><button class="sheet-close" type="button" aria-label="Stäng">×</button><h2 id="heating-dialog-title">${this._escape(title)}</h2><span></span></div>
               <div class="heating-panel">
-                <div class="heating-summary">
-                  <svg class="heating-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="1"/><path d="M8 9v8m4-8v8m4-8v8M7 4v3m5-3v3m5-3v3"/></svg>
-                  <span class="heating-copy"><span class="heating-name">${this._escape(title)}</span><span class="heating-state">${this._format(attributes.current_temperature)} °C · Bör ${this._format(target)} °C</span></span>
-                  <output class="target-value" for="floor-target">${this._format(target)} °C</output>
+                <div class="actual-reading">
+                  <div><span class="actual-label">ÄR · AKTUELL RUMSTEMPERATUR</span><strong class="actual-value">${this._format(attributes.current_temperature)} °C</strong></div>
+                  <svg class="actual-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="1"/><path d="M8 9v8m4-8v8m4-8v8M7 4v3m5-3v3m5-3v3"/></svg>
                 </div>
+                <div class="target-heading"><span class="target-label">BÖRVÄRDE</span><output class="target-value" for="floor-target">${this._format(target)} °C</output></div>
                 <input class="target-range" id="floor-target" type="range" min="${minTarget}" max="${maxTarget}" step="${targetStep}" value="${Number.isFinite(target) ? target : minTarget}" aria-label="Börvärde" aria-valuetext="${this._format(target)} grader Celsius">
-                <div class="heating-readings">
-                  <div class="reading"><span class="reading-label">Är</span><span class="reading-value">${this._format(attributes.current_temperature)} °C</span></div>
-                  <div class="reading"><span class="reading-label">Styrstorhet</span><span class="reading-value">${demand} %</span></div>
-                </div>
+                <div class="heating-readings"><span class="reading-label">Styrstorhet</span><strong class="reading-value">${demand} %</strong></div>
               </div>
             </div>
           </dialog>
@@ -263,6 +260,142 @@ if (!customElements.get("comfortclick-floor-heating-card")) {
     type: "comfortclick-floor-heating-card",
     name: "ComfortClick floor heating",
     description: "Compact Är/Bör/Styrstorhet card with a link to adjustable history.",
+  });
+}
+
+/* A consistent LVP detail card with actual temperature first and an unmarked target slider. */
+class ComfortClickLvpControlCard extends HTMLElement {
+  setConfig(config) {
+    if (!config || typeof config.entity !== "string" || !/^climate\.[a-z0-9_]+$/.test(config.entity)) {
+      throw new Error("Set entity to a Home Assistant climate entity.");
+    }
+    if (config.power_entity !== undefined && (typeof config.power_entity !== "string" || !/^switch\.[a-z0-9_]+$/.test(config.power_entity))) {
+      throw new Error("Set power_entity to the LVP supply switch.");
+    }
+    this._config = config;
+    this._editingTarget = false;
+    this._root ??= this.attachShadow({ mode: "open" });
+    this._render();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    if (!this._editingTarget) this._render();
+  }
+
+  getCardSize() { return 5; }
+
+  _format(value, digits = 1) {
+    const number = Number(value);
+    return Number.isFinite(number)
+      ? new Intl.NumberFormat("sv-SE", { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(number)
+      : "—";
+  }
+
+  _optionLabel(value, group) {
+    const labels = {
+      hvac: { off: "Av", heat: "Värme", cool: "Kyla", auto: "Auto", dry: "Avfuktning", fan_only: "Fläkt" },
+      fan: { auto: "Auto", "0%": "Auto" },
+      swing: { off: "Av", on: "På", vertical: "Vertikal", horizontal: "Horisontell", both: "Båda" }
+    };
+    return labels[group]?.[String(value).toLowerCase()] ?? String(value);
+  }
+
+  _render() {
+    if (!this._root || !this._config || !this._hass) return;
+    const climate = this._hass.states[this._config.entity];
+    const attributes = climate?.attributes ?? {};
+    const target = Number(attributes.temperature);
+    const step = Number(attributes.target_temp_step) > 0 ? Number(attributes.target_temp_step) : 1;
+    const min = Number.isFinite(Number(attributes.min_temp)) ? Number(attributes.min_temp) : 16;
+    const max = Number.isFinite(Number(attributes.max_temp)) ? Number(attributes.max_temp) : 30;
+    const percent = Number.isFinite(target) && max > min ? Math.min(100, Math.max(0, ((target - min) / (max - min)) * 100)) : 50;
+    const options = (values, selected, group, service, key) => {
+      if (!Array.isArray(values) || values.length < 2) return "";
+      return `<label class="choice-row"><span class="choice-label">${group === "hvac" ? "Driftläge" : group === "fan" ? "Fläkthastighet" : "Swing"}</span><select data-service="${service}" data-key="${key}" aria-label="${group === "hvac" ? "Driftläge" : group === "fan" ? "Fläkthastighet" : "Swing"}">${values.map((value) => `<option value="${this._escape(value)}" ${String(value) === String(selected) ? "selected" : ""}>${this._escape(this._optionLabel(value, group))}</option>`).join("")}</select></label>`;
+    };
+    const power = this._config.power_entity ? this._hass.states[this._config.power_entity] : null;
+    const powerOn = power?.state === "on";
+    const cardBackground = this._config.card_background || "rgba(235, 246, 255, 0.88)";
+    this._root.innerHTML = `
+      <style>
+        :host { display:block; min-width:0; }
+        ha-card { box-sizing:border-box; width:100%; min-width:0; padding:18px; color:var(--primary-text-color); background:${cardBackground}; border:1px solid rgba(255,255,255,.92); border-radius:20px; box-shadow:0 6px 20px rgba(32,90,138,.13); font-family:inherit; }
+        .actual { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:0 2px 16px; border-bottom:1px solid var(--divider-color,#d7e2eb); }
+        .label { display:block; color:var(--secondary-text-color); font-size:var(--ha-font-size-s,12px); font-weight:var(--ha-font-weight-medium,500); letter-spacing:.02em; }
+        .actual-value { display:block; margin-top:3px; color:var(--primary-text-color); font-size:30px; font-weight:var(--ha-font-weight-medium,500); line-height:1.12; font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
+        .icon { width:24px; height:24px; color:var(--secondary-text-color); }
+        .target { padding:14px 2px 15px; border-bottom:1px solid var(--divider-color,#d7e2eb); }
+        .target-head { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:10px; }
+        output { color:var(--secondary-text-color); font-size:var(--ha-font-size-m,14px); font-weight:var(--ha-font-weight-medium,500); font-variant-numeric:tabular-nums; }
+        input[type=range] { display:block; width:100%; height:48px; margin:0; padding:0; appearance:none; border:0; border-radius:16px; outline:none; background:linear-gradient(to right,#7d8a92 0%,#7d8a92 ${percent}%,#dce5ec ${percent}%,#dce5ec 100%); cursor:pointer; touch-action:pan-y; }
+        input[type=range]::-webkit-slider-thumb { width:26px; height:38px; appearance:none; border:2px solid rgba(255,255,255,.95); border-radius:14px; background:#fff; box-shadow:0 1px 5px rgba(0,0,0,.16); }
+        input[type=range]::-moz-range-thumb { width:22px; height:34px; border:2px solid rgba(255,255,255,.95); border-radius:14px; background:#fff; box-shadow:0 1px 5px rgba(0,0,0,.16); }
+        input[type=range]:focus-visible,select:focus-visible,button:focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
+        .choices { display:grid; gap:8px; padding-top:14px; }
+        .choice-row { display:flex; min-height:46px; justify-content:space-between; align-items:center; gap:12px; padding:8px 12px; border-radius:13px; background:rgba(255,255,255,.58); }
+        .choice-label { color:var(--secondary-text-color); font-size:var(--ha-font-size-m,14px); }
+        select { max-width:62%; min-height:34px; padding:2px 26px 2px 8px; border:0; border-radius:8px; color:var(--primary-text-color); background:transparent; font:inherit; font-weight:var(--ha-font-weight-medium,500); text-align:right; }
+        .power { display:flex; min-height:48px; justify-content:space-between; align-items:center; gap:12px; margin-top:10px; padding:5px 8px 5px 14px; border-radius:14px; background:rgba(255,255,255,.58); }
+        .power-name { font-size:var(--ha-font-size-m,14px); font-weight:var(--ha-font-weight-medium,500); }
+        .power-button { display:inline-flex; min-width:78px; min-height:38px; justify-content:center; align-items:center; gap:8px; padding:0 12px; border:0; border-radius:12px; color:${powerOn ? "#17684d" : "var(--secondary-text-color)"}; background:${powerOn ? "#d8f1e7" : "var(--secondary-background-color,#e4e9ed)"}; font:inherit; font-weight:var(--ha-font-weight-medium,500); touch-action:manipulation; }
+        .power-dot { width:9px; height:9px; border-radius:50%; background:${powerOn ? "#1c9a6b" : "#8d969d"}; }
+      </style>
+      <ha-card>
+        <div class="actual"><div><span class="label">ÄR · AKTUELL RUMSTEMPERATUR</span><strong class="actual-value">${this._format(attributes.current_temperature)} °C</strong></div><ha-icon class="icon" icon="mdi:heat-pump" aria-hidden="true"></ha-icon></div>
+        <div class="target"><div class="target-head"><span class="label">BÖRVÄRDE</span><output for="lvp-target">${this._format(target, Number.isInteger(target) ? 0 : 1)} °C</output></div><input id="lvp-target" type="range" min="${min}" max="${max}" step="${step}" value="${Number.isFinite(target) ? target : min}" aria-label="Börvärde" aria-valuetext="${this._format(target)} grader Celsius"></div>
+        <div class="choices">
+          ${options(attributes.hvac_modes, climate?.state, "hvac", "set_hvac_mode", "hvac_mode")}
+          ${options(attributes.fan_modes, attributes.fan_mode, "fan", "set_fan_mode", "fan_mode")}
+          ${options(attributes.swing_modes, attributes.swing_mode, "swing", "set_swing_mode", "swing_mode")}
+        </div>
+        ${this._config.power_entity ? `<div class="power"><span class="power-name">Matning</span><button class="power-button" type="button" aria-label="Matning ${powerOn ? "på" : "av"}; tryck för att växla"><span class="power-dot" aria-hidden="true"></span>${powerOn ? "På" : "Av"}</button></div>` : ""}
+      </ha-card>`;
+
+    const range = this._root.querySelector("#lvp-target");
+    range?.addEventListener("input", (event) => {
+      this._editingTarget = true;
+      this._root.querySelector("output").textContent = `${this._format(event.currentTarget.value, step < 1 ? 1 : 0)} °C`;
+      const current = Number(event.currentTarget.value);
+      const fill = max > min ? ((current - min) / (max - min)) * 100 : 50;
+      event.currentTarget.style.background = `linear-gradient(to right,#7d8a92 0%,#7d8a92 ${fill}%,#dce5ec ${fill}%,#dce5ec 100%)`;
+      event.currentTarget.setAttribute("aria-valuetext", `${this._format(current, step < 1 ? 1 : 0)} grader Celsius`);
+    });
+    range?.addEventListener("change", (event) => {
+      const value = Number(event.currentTarget.value);
+      const saved = Number(attributes.temperature);
+      if (Number.isFinite(value) && value !== saved) {
+        this._hass.callService("climate", "set_temperature", { entity_id: this._config.entity, temperature: value });
+      }
+      this._editingTarget = false;
+      this._render();
+    });
+    this._root.querySelectorAll("select[data-service]").forEach((select) => {
+      select.addEventListener("change", (event) => {
+        const control = event.currentTarget;
+        this._hass.callService("climate", control.dataset.service, {
+          entity_id: this._config.entity,
+          [control.dataset.key]: control.value
+        });
+      });
+    });
+    this._root.querySelector("button.power-button")?.addEventListener("click", () => {
+      this._hass.callService("switch", "toggle", { entity_id: this._config.power_entity });
+    });
+  }
+
+  _escape(value) {
+    return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+  }
+}
+
+if (!customElements.get("comfortclick-lvp-control-card")) {
+  customElements.define("comfortclick-lvp-control-card", ComfortClickLvpControlCard);
+  window.customCards = window.customCards || [];
+  window.customCards.push({
+    type: "comfortclick-lvp-control-card",
+    name: "ComfortClick LVP control",
+    description: "Current temperature first, step-aware target and LVP modes, fan, swing and supply controls.",
   });
 }
 
@@ -610,4 +743,3 @@ if (!customElements.get("comfortclick-favorite-card")) {
     description: "Adds a confirmed in-card Favorite star to any existing Lovelace card.",
   });
 }
-
