@@ -1,6 +1,6 @@
 /*
  * ComfortClick dashboard cards
- * Version: 1.16.0
+ * Version: 1.17.0
  * No external frontend dependencies.
  */
 class ComfortClickFloorHeatingCard extends HTMLElement {
@@ -64,26 +64,26 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
     this._pendingTarget = Number(climate?.attributes?.temperature);
     this._heatingDialogOpen = true;
     dialog.showModal();
-    this._root.querySelector("button.target-minus")?.focus();
+    this._root.querySelector("input.target-range")?.focus();
   }
 
-  _adjustTarget(climate, delta) {
-    const attributes = climate?.attributes ?? {};
-    const step = Number(attributes.target_temp_step) > 0 ? Number(attributes.target_temp_step) : 0.5;
-    const current = Number.isFinite(this._pendingTarget) ? this._pendingTarget : Number(attributes.temperature);
-    if (!Number.isFinite(current)) return;
-    const minimum = Number.isFinite(Number(attributes.min_temp)) ? Number(attributes.min_temp) : -Infinity;
-    const maximum = Number.isFinite(Number(attributes.max_temp)) ? Number(attributes.max_temp) : Infinity;
-    const raw = current + delta * step;
-    const precision = Math.min(3, Math.max((String(step).split(".")[1] || "").length, (String(current).split(".")[1] || "").length));
-    const factor = 10 ** precision;
-    const next = Math.min(maximum, Math.max(minimum, Math.round(raw * factor) / factor));
-    if (next === current) return;
-    this._pendingTarget = next;
-    for (const value of this._root.querySelectorAll(".target-value, .target-adjust-value")) {
-      value.textContent = `${this._format(next)} °C`;
-    }
-    this._hass.callService("climate", "set_temperature", { entity_id: this._config.entity, temperature: next });
+  _updateTargetPreview(value) {
+    const target = Number(value);
+    if (!Number.isFinite(target)) return;
+    this._pendingTarget = target;
+    const output = this._root.querySelector("output.target-value");
+    if (output) output.textContent = `${this._format(target)} °C`;
+  }
+
+  _commitTarget(climate, value) {
+    const target = Number(value);
+    const current = Number(climate?.attributes?.temperature);
+    if (!Number.isFinite(target) || !Number.isFinite(current) || target === current) return;
+    this._pendingTarget = target;
+    this._hass.callService("climate", "set_temperature", {
+      entity_id: this._config.entity,
+      temperature: target
+    });
   }
 
   _render() {
@@ -94,6 +94,14 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
     const title = this._config.name || "Golvvärme";
     const favorite = this._config.favorite_entity && this._hass.states[this._config.favorite_entity]?.state === "on";
     const cardBackground = this._config.card_background || "var(--ha-card-background,var(--card-background-color,#fff))";
+    const target = Number(attributes.temperature);
+    const targetStep = Number(attributes.target_temp_step) > 0 ? Number(attributes.target_temp_step) : 0.5;
+    const minTarget = Number.isFinite(Number(attributes.min_temp)) ? Number(attributes.min_temp) : 5;
+    const maxTarget = Number.isFinite(Number(attributes.max_temp)) ? Number(attributes.max_temp) : 35;
+    const targetPercent = Number.isFinite(target) && maxTarget > minTarget
+      ? Math.min(100, Math.max(0, ((target - minTarget) / (maxTarget - minTarget)) * 100))
+      : 50;
+    const demand = this._format(demandState?.state ?? attributes.command_value, 0);
 
     this._root.innerHTML = `
       <style>
@@ -131,20 +139,30 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
         .history-link:active { background:var(--secondary-background-color,#f2f2f2); }
         .favorite:active { background:var(--secondary-background-color,#f2f2f2); }
         .favorite-dialog { box-sizing:border-box; width:min(400px,calc(100vw - 40px)); max-width:none; padding:0; overflow:hidden; color:var(--primary-text-color); background:var(--ha-card-background,var(--card-background-color,#fff)); border:1px solid var(--ha-card-border-color,var(--divider-color,#dedede)); border-radius:24px; box-shadow:0 12px 40px rgba(0,0,0,.24); font-family:inherit; }
-        .heating-dialog { box-sizing:border-box; width:min(360px,calc(100vw - 40px)); max-width:none; padding:0; overflow:hidden; color:var(--primary-text-color); background:${cardBackground}; border:1px solid var(--ha-card-border-color,var(--divider-color,#dedede)); border-radius:24px; box-shadow:0 12px 40px rgba(0,0,0,.24); font-family:inherit; }
+        .heating-dialog { position:fixed; inset:auto 0 0; box-sizing:border-box; width:100%; max-width:none; max-height:min(78dvh,620px); margin:0; padding:0; overflow:auto; color:var(--primary-text-color); background:var(--ha-card-background,var(--card-background-color,#fff)); border:1px solid var(--ha-card-border-color,var(--divider-color,#dedede)); border-bottom:0; border-radius:28px 28px 0 0; box-shadow:0 12px 40px rgba(0,0,0,.24); font-family:inherit; }
         .heating-dialog::backdrop { background:rgba(0,0,0,.36); backdrop-filter:blur(2px); }
-        .heating-content { padding:24px; }
-        .heating-title { margin:0 0 18px; color:var(--ha-tile-info-primary-color,var(--primary-text-color)); font-size:var(--ha-tile-info-primary-font-size,var(--ha-font-size-m,14px)); font-weight:var(--ha-tile-info-primary-font-weight,var(--ha-font-weight-medium,500)); line-height:1.4; }
-        .heating-reading { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-bottom:18px; }
-        .reading { min-width:0; padding:10px 8px; border-radius:14px; background:rgba(255,255,255,.55); }
-        .reading-label { display:block; margin-bottom:4px; color:var(--secondary-text-color); font-size:12px; }
-        .reading-value { display:block; overflow:hidden; color:var(--primary-text-color); font-size:15px; font-weight:500; text-overflow:ellipsis; white-space:nowrap; }
-        .target-adjust { display:grid; grid-template-columns:48px minmax(0,1fr) 48px; align-items:center; gap:10px; }
-        .target-adjust button { width:48px; height:48px; border:0; border-radius:14px; color:var(--primary-text-color); background:rgba(255,255,255,.72); font-size:25px; cursor:pointer; touch-action:manipulation; }
-        .target-adjust-value { color:var(--primary-text-color); font-size:20px; font-weight:500; text-align:center; font-variant-numeric:tabular-nums; }
-        .heating-actions { display:flex; justify-content:flex-end; margin-top:18px; }
-        .heating-close { min-width:84px; min-height:44px; padding:0 16px; border:0; border-radius:22px; color:var(--primary-color); background:rgba(255,255,255,.72); font:inherit; cursor:pointer; touch-action:manipulation; }
-        .target-adjust button:focus-visible,.heating-close:focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
+        .heating-content { padding:10px 14px calc(22px + env(safe-area-inset-bottom)); }
+        .sheet-handle { width:38px; height:4px; margin:0 auto 13px; border-radius:4px; background:var(--disabled-text-color,#c7c7c7); }
+        .heating-header { display:grid; grid-template-columns:40px minmax(0,1fr) 40px; align-items:center; gap:8px; margin:0 2px 18px; }
+        .heating-header h2 { min-width:0; overflow:hidden; margin:0; color:var(--primary-text-color); font-size:var(--ha-font-size-xl,20px); font-weight:var(--ha-font-weight-medium,500); line-height:1.3; text-overflow:ellipsis; white-space:nowrap; }
+        .sheet-close { width:40px; height:40px; border:0; border-radius:50%; color:var(--primary-text-color); background:transparent; font-size:28px; line-height:1; cursor:pointer; touch-action:manipulation; }
+        .heating-panel { box-sizing:border-box; padding:16px; color:var(--primary-text-color); background:${cardBackground}; border:1px solid rgba(255,255,255,.92); border-radius:20px; box-shadow:0 6px 20px rgba(32,90,138,.13); }
+        .heating-summary { display:grid; grid-template-columns:28px minmax(0,1fr) auto; align-items:center; gap:10px; margin-bottom:14px; }
+        .heating-icon { width:24px; height:24px; color:var(--secondary-text-color); }
+        .heating-copy { min-width:0; }
+        .heating-name { overflow:hidden; color:var(--ha-tile-info-primary-color,var(--primary-text-color)); font-size:var(--ha-tile-info-primary-font-size,var(--ha-font-size-m,14px)); font-weight:var(--ha-tile-info-primary-font-weight,var(--ha-font-weight-medium,500)); text-overflow:ellipsis; white-space:nowrap; }
+        .heating-state { margin-top:2px; color:var(--ha-tile-info-secondary-color,var(--secondary-text-color)); font-size:var(--ha-tile-info-secondary-font-size,var(--ha-font-size-s,12px)); font-weight:var(--ha-tile-info-secondary-font-weight,var(--ha-font-weight-normal,400)); font-variant-numeric:tabular-nums; }
+        .target-value { color:var(--primary-text-color); font-size:var(--ha-tile-info-primary-font-size,var(--ha-font-size-m,14px)); font-weight:var(--ha-font-weight-medium,500); font-variant-numeric:tabular-nums; white-space:nowrap; }
+        .target-range { display:block; width:100%; height:58px; margin:0; appearance:none; border:0; border-radius:18px; outline:none; background:linear-gradient(to right, #a5a9ac 0%, #a5a9ac ${targetPercent}%, #dce5ec ${targetPercent}%, #dce5ec 100%); cursor:pointer; touch-action:pan-y; }
+        .target-range::-webkit-slider-thumb { width:24px; height:46px; appearance:none; border:0; border-radius:12px; background:#fff; box-shadow:0 1px 5px rgba(0,0,0,.18); }
+        .target-range::-moz-range-thumb { width:24px; height:46px; border:0; border-radius:12px; background:#fff; box-shadow:0 1px 5px rgba(0,0,0,.18); }
+        .target-range:focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
+        .heating-readings { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:12px; }
+        .reading { min-width:0; padding:10px 12px; border-radius:14px; background:rgba(255,255,255,.58); }
+        .reading-label { display:block; margin-bottom:3px; color:var(--secondary-text-color); font-size:var(--ha-font-size-s,12px); }
+        .reading-value { display:block; overflow:hidden; color:var(--primary-text-color); font-size:var(--ha-tile-info-primary-font-size,var(--ha-font-size-m,14px)); font-weight:var(--ha-font-weight-medium,500); font-variant-numeric:tabular-nums; text-overflow:ellipsis; white-space:nowrap; }
+        .heating-close:focus-visible,.sheet-close:focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
+        @media (min-width:600px) { .heating-dialog { inset:50% auto auto 50%; width:min(480px,calc(100vw - 40px)); max-height:calc(100dvh - 40px); margin:0; border:1px solid var(--ha-card-border-color,var(--divider-color,#dedede)); border-radius:24px; transform:translate(-50%,-50%); } .heating-content { padding:14px 18px 22px; } }
         .favorite-dialog::backdrop { background:rgba(0,0,0,.36); backdrop-filter:blur(2px); }
         .dialog-content { padding:24px; }
         .dialog-title { margin:0 0 12px; font-size:22px; font-weight:500; line-height:1.3; }
@@ -168,14 +186,20 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
           </a>
           <dialog class="heating-dialog" aria-labelledby="heating-dialog-title">
             <div class="heating-content">
-              <h2 class="heating-title" id="heating-dialog-title">${this._escape(title)}</h2>
-              <div class="heating-reading">
-                <div class="reading"><span class="reading-label">Är</span><span class="reading-value">${this._format(attributes.current_temperature)} °C</span></div>
-                <div class="reading"><span class="reading-label">Bör</span><span class="reading-value target-value">${this._format(attributes.temperature)} °C</span></div>
-                <div class="reading"><span class="reading-label">Styrstorhet</span><span class="reading-value">${this._format(demandState?.state ?? attributes.command_value, 0)} %</span></div>
+              <div class="sheet-handle" aria-hidden="true"></div>
+              <div class="heating-header"><button class="sheet-close" type="button" aria-label="Stäng">×</button><h2 id="heating-dialog-title">${this._escape(title)}</h2><span></span></div>
+              <div class="heating-panel">
+                <div class="heating-summary">
+                  <svg class="heating-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="1"/><path d="M8 9v8m4-8v8m4-8v8M7 4v3m5-3v3m5-3v3"/></svg>
+                  <span class="heating-copy"><span class="heating-name">${this._escape(title)}</span><span class="heating-state">${this._format(attributes.current_temperature)} °C · Bör ${this._format(target)} °C</span></span>
+                  <output class="target-value" for="floor-target">${this._format(target)} °C</output>
+                </div>
+                <input class="target-range" id="floor-target" type="range" min="${minTarget}" max="${maxTarget}" step="${targetStep}" value="${Number.isFinite(target) ? target : minTarget}" aria-label="Börvärde" aria-valuetext="${this._format(target)} grader Celsius">
+                <div class="heating-readings">
+                  <div class="reading"><span class="reading-label">Är</span><span class="reading-value">${this._format(attributes.current_temperature)} °C</span></div>
+                  <div class="reading"><span class="reading-label">Styrstorhet</span><span class="reading-value">${demand} %</span></div>
+                </div>
               </div>
-              <div class="target-adjust"><button class="target-minus" type="button" aria-label="Sänk börvärdet">−</button><span class="target-adjust-value" aria-live="polite">${this._format(attributes.temperature)} °C</span><button class="target-plus" type="button" aria-label="Höj börvärdet">+</button></div>
-              <div class="heating-actions"><button class="heating-close" type="button">Stäng</button></div>
             </div>
           </dialog>
           ${this._config.favorite_entity ? `<button class="favorite" type="button" aria-label="${favorite ? "Ta bort" : "Lägg till"} ${this._escape(title)} ${favorite ? "från" : "som"} favorit" aria-pressed="${favorite}" title="${favorite ? "Ta bort favorit" : "Lägg till favorit"}"><ha-icon icon="${favorite ? "mdi:star" : "mdi:star-outline"}" aria-hidden="true"></ha-icon></button>
@@ -190,9 +214,16 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
       this._render();
     };
     this._root.querySelector("button.tile-main")?.addEventListener("click", () => this._openHeatingDialog(climate));
-    this._root.querySelector("button.target-minus")?.addEventListener("click", () => this._adjustTarget(climate, -1));
-    this._root.querySelector("button.target-plus")?.addEventListener("click", () => this._adjustTarget(climate, 1));
-    this._root.querySelector("button.heating-close")?.addEventListener("click", () => heatingDialog.close());
+    const targetRange = this._root.querySelector("input.target-range");
+    targetRange?.addEventListener("input", (event) => {
+      this._updateTargetPreview(event.currentTarget.value);
+      event.currentTarget.setAttribute("aria-valuetext", `${this._format(event.currentTarget.value)} grader Celsius`);
+      const current = Number(event.currentTarget.value);
+      const percent = maxTarget > minTarget ? ((current - minTarget) / (maxTarget - minTarget)) * 100 : 50;
+      event.currentTarget.style.background = `linear-gradient(to right, #a5a9ac 0%, #a5a9ac ${percent}%, #dce5ec ${percent}%, #dce5ec 100%)`;
+    });
+    targetRange?.addEventListener("change", (event) => this._commitTarget(climate, event.currentTarget.value));
+    this._root.querySelector("button.sheet-close")?.addEventListener("click", () => heatingDialog.close());
     heatingDialog?.addEventListener("close", finishHeatingDialog);
     const favoriteButton = this._root.querySelector("button.favorite");
     const favoriteDialog = this._root.querySelector("dialog.favorite-dialog");
@@ -576,3 +607,4 @@ if (!customElements.get("comfortclick-favorite-card")) {
     description: "Adds a confirmed in-card Favorite star to any existing Lovelace card.",
   });
 }
+
