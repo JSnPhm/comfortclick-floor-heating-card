@@ -1,6 +1,6 @@
 /*
  * ComfortClick dashboard cards
- * Version: 1.13.0
+ * Version: 1.14.0
  * No external frontend dependencies.
  */
 class ComfortClickFloorHeatingCard extends HTMLElement {
@@ -142,12 +142,18 @@ class ComfortClickFavoriteLightCard extends HTMLElement {
       throw new Error("Set name to the light's display name.");
     }
     this._config = config;
+    this._lastRenderSignature = null;
     this._root ??= this.attachShadow({ mode: "open" });
     this._render();
   }
 
   set hass(hass) {
     this._hass = hass;
+    const light = hass.states[this._config?.entity];
+    const favorite = hass.states[this._config?.favorite_entity];
+    const signature = [light?.state, light?.attributes?.brightness, favorite?.state].join("|");
+    if (signature === this._lastRenderSignature) return;
+    this._lastRenderSignature = signature;
     this._render();
   }
 
@@ -211,6 +217,24 @@ class ComfortClickFavoriteLightCard extends HTMLElement {
         .light-action:active { background:var(--secondary-background-color,rgba(0,0,0,.06)); }
         .light-action:focus-visible,.favorite:focus-visible { outline:2px solid var(--primary-color); outline-offset:-2px; }
         .favorite[aria-pressed="true"] { color:#d99a00; }
+        .favorite-dialog {
+          box-sizing:border-box; width:min(400px,calc(100vw - 40px)); max-width:none; padding:0;
+          overflow:hidden; color:var(--primary-text-color); background:var(--ha-card-background,var(--card-background-color,#fff));
+          border:1px solid var(--ha-card-border-color,var(--divider-color,#dedede)); border-radius:24px;
+          box-shadow:0 12px 40px rgba(0,0,0,.24); font-family:inherit;
+        }
+        .favorite-dialog::backdrop { background:rgba(0,0,0,.36); backdrop-filter:blur(2px); }
+        .dialog-content { padding:24px; }
+        .dialog-title { margin:0 0 12px; color:var(--primary-text-color); font-size:22px; font-weight:500; line-height:1.3; }
+        .dialog-message { margin:0; color:var(--secondary-text-color); font-size:15px; line-height:1.5; }
+        .dialog-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:24px; }
+        .dialog-actions button {
+          min-width:76px; min-height:44px; padding:0 16px; border:0; border-radius:22px;
+          font:inherit; font-weight:500; cursor:pointer; touch-action:manipulation;
+        }
+        .dialog-cancel { color:var(--primary-color); background:transparent; }
+        .dialog-confirm { color:var(--text-primary-color-on-color,#fff); background:var(--primary-color); }
+        .dialog-actions button:focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
         @media (max-width:380px) {
           ha-card { grid-template-columns:30px minmax(0,1fr) 38px; column-gap:5px; padding-left:7px; }
           .icon-wrap { width:30px; height:30px; flex-basis:30px; }
@@ -225,10 +249,23 @@ class ComfortClickFavoriteLightCard extends HTMLElement {
         <button class="favorite" type="button" aria-label="${favorite ? "Ta bort" : "Lägg till"} ${name} ${favorite ? "från" : "som"} favorit" aria-pressed="${favorite}" title="${favorite ? "Ta bort favorit" : "Lägg till favorit"}">
           <ha-icon icon="${favorite ? "mdi:star" : "mdi:star-outline"}" aria-hidden="true"></ha-icon>
         </button>
+        <dialog class="favorite-dialog" aria-labelledby="favorite-dialog-title" aria-describedby="favorite-dialog-message">
+          <div class="dialog-content">
+            <h2 class="dialog-title" id="favorite-dialog-title">${favorite ? "Ta bort favorit?" : "Lägg till favorit?"}</h2>
+            <p class="dialog-message" id="favorite-dialog-message">${favorite ? `Vill du ta bort ${name} från Favoriter?` : `Vill du lägga till ${name} i Favoriter?`}</p>
+            <div class="dialog-actions">
+              <button class="dialog-cancel" type="button">Avbryt</button>
+              <button class="dialog-confirm" type="button">${favorite ? "Ta bort" : "Lägg till"}</button>
+            </div>
+          </div>
+        </dialog>
       </ha-card>`;
 
     const lightButton = this._root.querySelector(".light-action");
     const favoriteButton = this._root.querySelector(".favorite");
+    const favoriteDialog = this._root.querySelector(".favorite-dialog");
+    const cancelFavoriteButton = this._root.querySelector(".dialog-cancel");
+    const confirmFavoriteButton = this._root.querySelector(".dialog-confirm");
     let holdTimer;
     let held = false;
     lightButton.addEventListener("pointerdown", () => {
@@ -254,7 +291,15 @@ class ComfortClickFavoriteLightCard extends HTMLElement {
     favoriteButton.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
-      this._hass.callService("input_boolean", "toggle", { entity_id: this._config.favorite_entity });
+      if (typeof favoriteDialog.showModal === "function") {
+        favoriteDialog.showModal();
+        confirmFavoriteButton.focus();
+      }
+    });
+    cancelFavoriteButton.addEventListener("click", () => favoriteDialog.close());
+    confirmFavoriteButton.addEventListener("click", () => {
+      this._hass.callService("input_boolean", favorite ? "turn_off" : "turn_on", { entity_id: this._config.favorite_entity });
+      favoriteDialog.close();
     });
   }
 
