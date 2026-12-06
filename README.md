@@ -52,11 +52,10 @@ card:
     - type: cover-open-close
 ```
 
-For `custom:comfortclick-floor-heating-card`, set `favorite_entity` directly on the card. Favorite helpers are ordinary Home Assistant `input_boolean` entities. The included bounded dashboard deployer creates missing helpers and preserves existing selections. No separate star card is needed.
+For `custom:comfortclick-floor-heating-card`, set `favorite_entity` directly on the card. Favorite helpers are ordinary Home Assistant `input_boolean` entities. The included bounded dashboard deployer creates missing helpers and preserves existing selections. No separate star card is needed. The compact card opens a focused Är/Bör/Styrstorhet dialog on tap, with +/- setpoint controls and no heat/cool mode selector. `card_background` optionally sets the inner card surface to an `rgb()` or `rgba()` color.
 
 ## Compatibility
 
 Home Assistant Core 2026.11 or newer. No external frontend dependencies.
 
 This is a community project and is not reviewed or supported by Home Assistant.
-
