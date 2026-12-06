@@ -80,8 +80,9 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
     const next = Math.min(maximum, Math.max(minimum, Math.round(raw * factor) / factor));
     if (next === current) return;
     this._pendingTarget = next;
-    const value = this._root.querySelector(".target-adjust-value");
-    if (value) value.textContent = `${this._format(next)} °C`;
+    for (const value of this._root.querySelectorAll(".target-value, .target-adjust-value")) {
+      value.textContent = `${this._format(next)} °C`;
+    }
     this._hass.callService("climate", "set_temperature", { entity_id: this._config.entity, temperature: next });
   }
 
