@@ -1,5 +1,7 @@
 # ComfortClick Home Assistant Cards
 
+Version 1.21.0 fixes rapid floor-heating setpoint changes while HA feedback is pending. The latest distinct user-selected target is sent, and stale feedback does not replace the requested target before confirmation.
+
 A compact Home Assistant dashboard tile for floor heating, sized to match the measured 56 px height of a standard climate tile. It shows current temperature, target and Styrstorhet beneath the title. Tap the tile to open a blue bottom sheet where the actual room temperature is prominent, Börvärde is secondary and Styrstorhet remains visible. Its smooth target slider follows the climate entity's configured step and sends a target only after the user finishes moving it. The heating-only mode selector is omitted. Tap the graph icon to see long-term Är, Bör and control-value history in Home Assistant's History panel, where the date range can be changed. The climate entity is omitted because it adds a duplicate current-temperature curve along with the target curve; passive feedback sensors supply Är and Bör separately. The graph action has a 44 px touch target.
 
 This bundle also includes `custom:comfortclick-lvp-control-card` for the Allrum/kök LVP detail popup. It uses the same temperature hierarchy and smooth slider, and keeps driftläge, fläkthastighet, swing and the Matning switch together. The target step comes from the climate entity (1 °C for the LVP); no tick dots are shown.
@@ -38,6 +40,14 @@ favorite_entity: input_boolean.your_light_favorite
 name: Downlights
 icon: mdi:lightbulb
 color: amber
+```
+
+For personal Favorites, use `favorite_entities` keyed by HA user ID. The card reads the active user's ID and uses only that user's helper; it hides the star when no helper is mapped. The bounded deployer must create and map the per-user helpers before using this option. The old singular `favorite_entity` remains available for shared Favorites.
+
+```yaml
+favorite_entities:
+  "<home-assistant-user-id>": input_boolean.john_downlights_kok
+  "<another-home-assistant-user-id>": input_boolean.britta_downlights_kok
 ```
 
 The generic wrapper keeps the original card configuration nested:
