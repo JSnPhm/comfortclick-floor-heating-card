@@ -1,8 +1,24 @@
 /*
  * ComfortClick dashboard cards
- * Version: 1.19.0
+ * Version: 1.21.0
  * No external frontend dependencies.
  */
+function favoriteEntityForUser(config, hass) {
+  if (config?.favorite_entities && typeof config.favorite_entities === "object" && !Array.isArray(config.favorite_entities)) {
+    const userId = hass?.user?.id;
+    return typeof userId === "string" ? config.favorite_entities[userId] : undefined;
+  }
+  return config?.favorite_entity;
+}
+
+function validateFavoriteEntities(config, required = false) {
+  const validHelper = (entity) => typeof entity === "string" && /^input_boolean\.[a-z0-9_]+$/.test(entity);
+  if (config.favorite_entity !== undefined && !validHelper(config.favorite_entity)) return false;
+  if (config.favorite_entities !== undefined && (!config.favorite_entities || typeof config.favorite_entities !== "object" || Array.isArray(config.favorite_entities) ||
+      !Object.values(config.favorite_entities).every(validHelper))) return false;
+  return !required || validHelper(config.favorite_entity) || Object.keys(config.favorite_entities ?? {}).length > 0;
+}
+
 class ComfortClickFloorHeatingCard extends HTMLElement {
   setConfig(config) {
     if (!config || typeof config.entity !== "string" || !/^climate\.[a-z0-9_]+$/.test(config.entity)) {
@@ -17,8 +33,8 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
     if (typeof config.target_entity !== "string" || !/^sensor\.[a-z0-9_]+$/.test(config.target_entity)) {
       throw new Error("Set target_entity to the passive setpoint-feedback sensor.");
     }
-    if (config.favorite_entity !== undefined && (typeof config.favorite_entity !== "string" || !/^input_boolean\.[a-z0-9_]+$/.test(config.favorite_entity))) {
-      throw new Error("Set favorite_entity to this card's input_boolean favorite helper.");
+    if (!validateFavoriteEntities(config)) {
+      throw new Error("Set favorite_entity or favorite_entities to valid input_boolean favorite helpers.");
     }
     if (config.card_background !== undefined && (typeof config.card_background !== "string" || !/^rgba?\([\d\s.,%]+\)$/.test(config.card_background))) {
       throw new Error("Set card_background to a plain rgb() or rgba() color.");
@@ -27,6 +43,8 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
     this._favoriteDialogOpen = false;
     this._heatingDialogOpen = false;
     this._pendingTarget = null;
+    this._lastCommandedTarget = null;
+    this._targetCommandSequence = 0;
     this._root ??= this.attachShadow({ mode: "open" });
     this._render();
   }
@@ -61,7 +79,7 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
   _openHeatingDialog(climate) {
     const dialog = this._root.querySelector("dialog.heating-dialog");
     if (!dialog || typeof dialog.showModal !== "function") return;
-    this._pendingTarget = Number(climate?.attributes?.temperature);
+    this._pendingTarget = this._lastCommandedTarget ?? Number(climate?.attributes?.temperature);
     this._heatingDialogOpen = true;
     dialog.showModal();
     this._root.querySelector("input.target-range")?.focus();
@@ -77,13 +95,46 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
 
   _commitTarget(climate, value) {
     const target = Number(value);
-    const current = Number(climate?.attributes?.temperature);
-    if (!Number.isFinite(target) || !Number.isFinite(current) || target === current) return;
+    const latestClimate = this._hass?.states?.[this._config.entity] ?? climate;
+    const reportedTarget = Number(latestClimate?.attributes?.temperature);
+    if (!Number.isFinite(target)) return;
+
+    // Compare with the last command sent during this outstanding feedback cycle.
+    // HA may still report the old value when the user quickly moves back to it.
+    const comparisonTarget = this._lastCommandedTarget ?? reportedTarget;
+    if (!Number.isFinite(comparisonTarget) || target === comparisonTarget) return;
+
     this._pendingTarget = target;
-    this._hass.callService("climate", "set_temperature", {
-      entity_id: this._config.entity,
-      temperature: target
-    });
+    this._lastCommandedTarget = target;
+    const sequence = ++this._targetCommandSequence;
+    try {
+      const request = this._hass.callService("climate", "set_temperature", {
+        entity_id: this._config.entity,
+        temperature: target
+      });
+      request?.catch?.((error) => {
+        if (sequence !== this._targetCommandSequence) return;
+        this._lastCommandedTarget = null;
+        this._pendingTarget = null;
+        if (!this._heatingDialogOpen) this._render();
+        console.warn("ComfortClick floor-heating target update failed", error);
+      });
+    } catch (error) {
+      if (sequence === this._targetCommandSequence) {
+        this._lastCommandedTarget = null;
+        this._pendingTarget = null;
+      }
+      throw error;
+    }
+  }
+
+  _effectiveTarget(reportedTarget) {
+    const reported = Number(reportedTarget);
+    if (this._lastCommandedTarget !== null && reported === this._lastCommandedTarget) {
+      this._lastCommandedTarget = null;
+      this._pendingTarget = null;
+    }
+    return this._lastCommandedTarget ?? reported;
   }
 
   _render() {
@@ -92,9 +143,10 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
     const attributes = climate?.attributes ?? {};
     const demandState = this._hass.states[this._config.demand_entity];
     const title = this._config.name || "Golvvärme";
-    const favorite = this._config.favorite_entity && this._hass.states[this._config.favorite_entity]?.state === "on";
+    const favoriteEntity = favoriteEntityForUser(this._config, this._hass);
+    const favorite = favoriteEntity && this._hass.states[favoriteEntity]?.state === "on";
     const cardBackground = this._config.card_background || "var(--ha-card-background,var(--card-background-color,#fff))";
-    const target = Number(attributes.temperature);
+    const target = this._effectiveTarget(attributes.temperature);
     const targetStep = Number(attributes.target_temp_step) > 0 ? Number(attributes.target_temp_step) : 0.5;
     const minTarget = Number.isFinite(Number(attributes.min_temp)) ? Number(attributes.min_temp) : 5;
     const maxTarget = Number.isFinite(Number(attributes.max_temp)) ? Number(attributes.max_temp) : 35;
@@ -117,7 +169,7 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
           line-height:var(--ha-tile-info-secondary-line-height,var(--ha-line-height-condensed,1.2));
           letter-spacing:var(--ha-tile-info-secondary-letter-spacing,.4px);
         }
-        .tile { display:grid; width:100%; height:54px; min-width:0; grid-template-columns:minmax(0,1fr) 44px ${this._config.favorite_entity ? "36px" : ""}; align-items:center; }
+        .tile { display:grid; width:100%; height:54px; min-width:0; grid-template-columns:minmax(0,1fr) 44px ${favoriteEntity ? "36px" : ""}; align-items:center; }
         .tile-main { display:flex; width:100%; height:54px; min-width:0; align-items:center; gap:7px; padding:0; border:0; background:transparent; color:inherit; font:inherit; letter-spacing:inherit; text-align:left; cursor:pointer; -webkit-tap-highlight-color:transparent; }
         .info { display:grid; min-width:0; grid-template-rows:20px 16px; align-content:center; row-gap:1px; }
         .heading { display:flex; min-width:0; height:20px; align-items:center; gap:7px; }
@@ -199,7 +251,7 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
               </div>
             </div>
           </dialog>
-          ${this._config.favorite_entity ? `<button class="favorite" type="button" aria-label="${favorite ? "Ta bort" : "Lägg till"} ${this._escape(title)} ${favorite ? "från" : "som"} favorit" aria-pressed="${favorite}" title="${favorite ? "Ta bort favorit" : "Lägg till favorit"}"><ha-icon icon="${favorite ? "mdi:star" : "mdi:star-outline"}" aria-hidden="true"></ha-icon></button>
+          ${favoriteEntity ? `<button class="favorite" type="button" aria-label="${favorite ? "Ta bort" : "Lägg till"} ${this._escape(title)} ${favorite ? "från" : "som"} favorit" aria-pressed="${favorite}" title="${favorite ? "Ta bort favorit" : "Lägg till favorit"}"><ha-icon icon="${favorite ? "mdi:star" : "mdi:star-outline"}" aria-hidden="true"></ha-icon></button>
           <dialog class="favorite-dialog" aria-labelledby="favorite-dialog-title" aria-describedby="favorite-dialog-message"><div class="dialog-content"><h2 class="dialog-title" id="favorite-dialog-title">${favorite ? "Ta bort favorit?" : "Lägg till favorit?"}</h2><p class="dialog-message" id="favorite-dialog-message">${favorite ? `Vill du ta bort ${this._escape(title)} från Favoriter?` : `Vill du lägga till ${this._escape(title)} i Favoriter?`}</p><div class="dialog-actions"><button class="dialog-cancel" type="button">Avbryt</button><button class="dialog-confirm" type="button">${favorite ? "Ta bort" : "Lägg till"}</button></div></div></dialog>` : ""}
         </div>
       </ha-card>`;
@@ -241,8 +293,10 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
     });
     favoriteDialog?.addEventListener("cancel", () => { this._favoriteDialogOpen = false; });
     this._root.querySelector("button.dialog-confirm")?.addEventListener("click", () => {
-      const currentFavorite = this._hass.states[this._config.favorite_entity]?.state === "on";
-      this._hass.callService("input_boolean", currentFavorite ? "turn_off" : "turn_on", { entity_id: this._config.favorite_entity });
+      const currentFavoriteEntity = favoriteEntityForUser(this._config, this._hass);
+      if (!currentFavoriteEntity) return;
+      const currentFavorite = this._hass.states[currentFavoriteEntity]?.state === "on";
+      this._hass.callService("input_boolean", currentFavorite ? "turn_off" : "turn_on", { entity_id: currentFavoriteEntity });
       favoriteDialog.close();
       finishFavoriteDialog();
     });
@@ -405,8 +459,8 @@ class ComfortClickFavoriteLightCard extends HTMLElement {
     if (!config || typeof config.entity !== "string" || !/^light\.[a-z0-9_]+$/.test(config.entity)) {
       throw new Error("Set entity to a Home Assistant light entity.");
     }
-    if (typeof config.favorite_entity !== "string" || !/^input_boolean\.[a-z0-9_]+$/.test(config.favorite_entity)) {
-      throw new Error("Set favorite_entity to the light's favorite helper.");
+    if (!validateFavoriteEntities(config, true)) {
+      throw new Error("Set favorite_entity or favorite_entities to the light's favorite helper(s).");
     }
     if (typeof config.name !== "string" || !config.name.trim()) {
       throw new Error("Set name to the light's display name.");
@@ -420,7 +474,8 @@ class ComfortClickFavoriteLightCard extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     const light = hass.states[this._config?.entity];
-    const favorite = hass.states[this._config?.favorite_entity];
+    const favoriteEntity = favoriteEntityForUser(this._config, hass);
+    const favorite = favoriteEntity && hass.states[favoriteEntity];
     const signature = [light?.state, light?.attributes?.brightness, favorite?.state].join("|");
     if (signature === this._lastRenderSignature) return;
     this._lastRenderSignature = signature;
@@ -434,7 +489,8 @@ class ComfortClickFavoriteLightCard extends HTMLElement {
   _render() {
     if (!this._root || !this._config || !this._hass) return;
     const light = this._hass.states[this._config.entity];
-    const favorite = this._hass.states[this._config.favorite_entity]?.state === "on";
+    const favoriteEntity = favoriteEntityForUser(this._config, this._hass);
+    const favorite = favoriteEntity && this._hass.states[favoriteEntity]?.state === "on";
     const on = light?.state === "on";
     const name = this._escape(this._config.name);
     const state = light?.state === "unavailable" ? "Ej tillgänglig" : on ? "På" : "Av";
@@ -487,6 +543,7 @@ class ComfortClickFavoriteLightCard extends HTMLElement {
         .light-action:active { background:var(--secondary-background-color,rgba(0,0,0,.06)); }
         .light-action:focus-visible,.favorite:focus-visible { outline:2px solid var(--primary-color); outline-offset:-2px; }
         .favorite[aria-pressed="true"] { color:#d99a00; }
+        .favorite[hidden] { display:none !important; }
         .favorite-dialog {
           box-sizing:border-box; width:min(400px,calc(100vw - 40px)); max-width:none; padding:0;
           overflow:hidden; color:var(--primary-text-color); background:var(--ha-card-background,var(--card-background-color,#fff));
@@ -516,9 +573,9 @@ class ComfortClickFavoriteLightCard extends HTMLElement {
           <span class="icon-wrap"><ha-icon icon="${on ? "mdi:lightbulb" : "mdi:lightbulb-outline"}" aria-hidden="true"></ha-icon></span>
           <span class="text"><span class="name" lang="sv">${name}</span><span class="state">${state}${light?.attributes?.brightness != null ? ` · ${Math.round(Number(light.attributes.brightness) / 255 * 100)} %` : ""}</span></span>
         </button>
-        <button class="favorite" type="button" aria-label="${favorite ? "Ta bort" : "Lägg till"} ${name} ${favorite ? "från" : "som"} favorit" aria-pressed="${favorite}" title="${favorite ? "Ta bort favorit" : "Lägg till favorit"}">
+        ${favoriteEntity ? `<button class="favorite" type="button" aria-label="${favorite ? "Ta bort" : "Lägg till"} ${name} ${favorite ? "från" : "som"} favorit" aria-pressed="${favorite}" title="${favorite ? "Ta bort favorit" : "Lägg till favorit"}">
           <ha-icon icon="${favorite ? "mdi:star" : "mdi:star-outline"}" aria-hidden="true"></ha-icon>
-        </button>
+        </button>` : ""}
         <dialog class="favorite-dialog" aria-labelledby="favorite-dialog-title" aria-describedby="favorite-dialog-message">
           <div class="dialog-content">
             <h2 class="dialog-title" id="favorite-dialog-title">${favorite ? "Ta bort favorit?" : "Lägg till favorit?"}</h2>
@@ -558,7 +615,7 @@ class ComfortClickFavoriteLightCard extends HTMLElement {
       }
       this._hass.callService("light", "toggle", { entity_id: this._config.entity });
     });
-    favoriteButton.addEventListener("click", (event) => {
+    favoriteButton?.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
       if (typeof favoriteDialog.showModal === "function") {
@@ -568,7 +625,10 @@ class ComfortClickFavoriteLightCard extends HTMLElement {
     });
     cancelFavoriteButton.addEventListener("click", () => favoriteDialog.close());
     confirmFavoriteButton.addEventListener("click", () => {
-      this._hass.callService("input_boolean", favorite ? "turn_off" : "turn_on", { entity_id: this._config.favorite_entity });
+      const favoriteEntity = favoriteEntityForUser(this._config, this._hass);
+      if (!favoriteEntity) return;
+      const selected = this._hass.states[favoriteEntity]?.state === "on";
+      this._hass.callService("input_boolean", selected ? "turn_off" : "turn_on", { entity_id: favoriteEntity });
       favoriteDialog.close();
     });
   }
@@ -602,8 +662,8 @@ class ComfortClickFavoriteCard extends HTMLElement {
     if (!config || typeof config.entity !== "string" || !/^[a-z0-9_]+\.[a-z0-9_]+$/.test(config.entity)) {
       throw new Error("Set entity to the Home Assistant entity shown by this card.");
     }
-    if (typeof config.favorite_entity !== "string" || !/^input_boolean\.[a-z0-9_]+$/.test(config.favorite_entity)) {
-      throw new Error("Set favorite_entity to this card's input_boolean favorite helper.");
+    if (!validateFavoriteEntities(config, true)) {
+      throw new Error("Set favorite_entity or favorite_entities to valid input_boolean favorite helpers.");
     }
     if (typeof config.name !== "string" || !config.name.trim()) {
       throw new Error("Set name to the card's visible name.");
@@ -659,6 +719,7 @@ class ComfortClickFavoriteCard extends HTMLElement {
           box-shadow:0 1px 5px rgba(0,0,0,.12); cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent;
         }
         .favorite[aria-pressed="true"] { color:#d99a00; }
+        .favorite[hidden] { display:none !important; }
         .favorite ha-icon { --mdc-icon-size:20px; }
         .favorite:active { background:var(--secondary-background-color,rgba(0,0,0,.08)); }
         .favorite:focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
@@ -699,7 +760,10 @@ class ComfortClickFavoriteCard extends HTMLElement {
   _updateFavoriteButton() {
     const button = this._root?.querySelector("button.favorite");
     if (!button || !this._config) return;
-    const selected = this._hass?.states[this._config.favorite_entity]?.state === "on";
+    const favoriteEntity = favoriteEntityForUser(this._config, this._hass);
+    button.hidden = !favoriteEntity;
+    if (!favoriteEntity) return;
+    const selected = this._hass?.states[favoriteEntity]?.state === "on";
     button.setAttribute("aria-pressed", String(selected));
     button.setAttribute("aria-label", `${selected ? "Ta bort" : "Lägg till"} ${this._config.name} ${selected ? "från" : "som"} favorit`);
     button.title = selected ? "Ta bort favorit" : "Lägg till favorit";
@@ -707,7 +771,10 @@ class ComfortClickFavoriteCard extends HTMLElement {
   }
 
   _openFavoriteDialog() {
-    const selected = this._hass?.states[this._config.favorite_entity]?.state === "on";
+    const favoriteEntity = favoriteEntityForUser(this._config, this._hass);
+    if (!favoriteEntity) return;
+    const selected = this._hass?.states[favoriteEntity]?.state === "on";
+    this._pendingFavoriteEntity = favoriteEntity;
     this._pendingFavoriteState = !selected;
     const dialog = this._root.querySelector("dialog.favorite-dialog");
     this._root.querySelector(".dialog-title").textContent = selected ? "Ta bort favorit?" : "Lägg till favorit?";
@@ -729,7 +796,9 @@ class ComfortClickFavoriteCard extends HTMLElement {
 
   _confirmFavoriteChange() {
     const service = this._pendingFavoriteState ? "turn_on" : "turn_off";
-    this._hass.callService("input_boolean", service, { entity_id: this._config.favorite_entity });
+    const favoriteEntity = favoriteEntityForUser(this._config, this._hass);
+    if (!favoriteEntity || favoriteEntity !== this._pendingFavoriteEntity) return;
+    this._hass.callService("input_boolean", service, { entity_id: favoriteEntity });
     this._closeFavoriteDialog();
   }
 }
@@ -743,3 +812,4 @@ if (!customElements.get("comfortclick-favorite-card")) {
     description: "Adds a confirmed in-card Favorite star to any existing Lovelace card.",
   });
 }
+
