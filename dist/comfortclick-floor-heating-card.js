@@ -39,20 +39,36 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
     if (config.card_background !== undefined && (typeof config.card_background !== "string" || !/^rgba?\([\d\s.,%]+\)$/.test(config.card_background))) {
       throw new Error("Set card_background to a plain rgb() or rgba() color.");
     }
+    this._clearTargetCommand();
+    this._targetCommandSequence = (this._targetCommandSequence ?? 0) + 1;
     this._config = config;
     this._favoriteDialogOpen = false;
     this._heatingDialogOpen = false;
-    this._pendingTarget = null;
-    this._lastCommandedTarget = null;
-    this._targetCommandSequence = 0;
+    this._draftTarget = null;
+    this._feedback = null;
+    this._targetNotice = null;
     this._root ??= this.attachShadow({ mode: "open" });
+    this._consumeTargetFeedback();
     this._render();
   }
 
   set hass(hass) {
     this._hass = hass;
-    if (this._favoriteDialogOpen || this._heatingDialogOpen) return;
+    this._consumeTargetFeedback();
+    if (this._heatingDialogOpen) {
+      this._refreshTargetControls();
+      return;
+    }
+    if (this._favoriteDialogOpen) return;
     this._render();
+  }
+
+  disconnectedCallback() {
+    this._clearTargetCommand();
+    this._targetCommandSequence = (this._targetCommandSequence ?? 0) + 1;
+    this._draftTarget = null;
+    this._heatingDialogOpen = false;
+    this._favoriteDialogOpen = false;
   }
 
   getCardSize() {
@@ -76,65 +92,182 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
     return `/history?${params.toString()}`;
   }
 
-  _openHeatingDialog(climate) {
+  // The explicitly configured passive target is the source of reported truth.
+  _effectiveTarget(reportedTarget) {
+    if (reportedTarget === null || reportedTarget === undefined ||
+        (typeof reportedTarget !== "number" && typeof reportedTarget !== "string") ||
+        String(reportedTarget).trim() === "") return NaN;
+    const value = Number(reportedTarget);
+    return Number.isFinite(value) ? value : NaN;
+  }
+
+  _readTargetFeedback() {
+    const source = this._hass?.states?.[this._config?.target_entity];
+    const stamps = [source?.last_reported, source?.last_updated, source?.last_changed]
+      .map(value => typeof value === "string" ? Date.parse(value) : NaN)
+      .filter(Number.isFinite);
+    const attributes = source?.attributes ?? {};
+    const unverified = attributes.assumed_state === true || attributes.restored === true ||
+      (attributes.unit_of_measurement != null && attributes.unit_of_measurement !== "°C");
+    return { value: unverified ? NaN : this._effectiveTarget(source?.state), stamp: stamps.length ? Math.max(...stamps) : null };
+  }
+
+  _consumeTargetFeedback() {
+    if (!this._config || !this._hass) return;
+    // Enforce deadline even on an older snapshot, if a background timer was delayed.
+    if (this._targetCommand && Date.now() >= this._targetCommand.deadline) {
+      this._expireTargetCommand(this._targetCommand.sequence);
+    }
+    const next = this._readTargetFeedback();
+    const previous = this._feedback;
+    // Ignore a demonstrably older numeric snapshot, but never conceal an
+    // unavailable/disappeared source. An unknown timestamp cannot acknowledge.
+    if (Number.isFinite(next.value) && previous?.stamp != null && next.stamp != null &&
+        (next.stamp < previous.stamp ||
+         (next.stamp === previous.stamp && Number.isFinite(previous.value) && next.value !== previous.value))) return;
+    this._feedback = next;
+    const pending = this._targetCommand;
+    if (pending && pending.baselineStamp != null && next.stamp != null &&
+        next.stamp > pending.baselineStamp && next.value === pending.target) {
+      this._clearTargetCommand();
+      this._targetNotice = null;
+    } else if (!pending && this._targetNotice?.kind === "timeout" &&
+        this._targetNotice.baselineStamp != null && next.stamp != null &&
+        next.stamp > this._targetNotice.baselineStamp && next.value === this._targetNotice.target) {
+      this._targetNotice = { kind: "late", target: next.value };
+    }
+  }
+
+  _clearTargetCommand() {
+    if (this._targetTimer != null) clearTimeout(this._targetTimer);
+    this._targetTimer = null;
+    this._targetCommand = null;
+  }
+
+  _expireTargetCommand(sequence) {
+    const command = this._targetCommand;
+    if (command?.sequence !== sequence) return;
+    this._clearTargetCommand();
+    this._targetNotice = { kind: "timeout", target: command.target, baselineStamp: command.baselineStamp };
+  }
+
+  _targetLimits() {
+    const climate = this._hass?.states?.[this._config?.entity];
+    const a = climate?.attributes ?? {};
+    const min = this._effectiveTarget(a.min_temp);
+    const max = this._effectiveTarget(a.max_temp);
+    const step = this._effectiveTarget(a.target_temp_step);
+    return {
+      min: Number.isFinite(min) ? min : 5,
+      max: Number.isFinite(max) ? max : 35,
+      step: step > 0 ? step : 0.5,
+      available: !!climate && !["unknown", "unavailable"].includes(climate.state)
+    };
+  }
+
+  _canSetTarget() {
+    const { min, max, available } = this._targetLimits();
+    const reported = this._feedback?.value;
+    return available && max > min && Number.isFinite(reported) && reported >= min && reported <= max;
+  }
+
+  _targetStatusText() {
+    const reported = this._feedback?.value;
+    if (this._targetCommand) return `Begärt ${this._format(this._targetCommand.target)} °C – väntar på återkoppling${Number.isFinite(reported) ? "" : " (rapport saknas)"}.`;
+    if (this._targetNotice?.kind === "failed") return "Begäran misslyckades. Ingen automatisk omsändning.";
+    if (this._targetNotice?.kind === "timeout") return `Ingen bekräftande återkoppling på ${this._format(this._targetNotice.target)} °C. Ingen automatisk omsändning.`;
+    if (this._targetNotice?.kind === "late") return "Matchande värde rapporterades senare.";
+    if (!Number.isFinite(reported)) return "Börvärdesåterkoppling saknas.";
+    if (!this._canSetTarget()) return "Börvärdet kan inte ändras just nu.";
+    return "";
+  }
+
+  _refreshTargetControls() {
+    if (!this._root || !this._config || !this._hass) return;
+    const reported = this._feedback?.value;
+    const desired = this._draftTarget ?? this._targetCommand?.target ?? reported;
+    const output = this._root.querySelector("output.target-value");
+    const confirmed = this._root.querySelector(".target-reported");
+    const status = this._root.querySelector(".target-status");
+    const range = this._root.querySelector("input.target-range");
+    const { min, max, step } = this._targetLimits();
+    if (confirmed) confirmed.textContent = `${this._format(reported)} °C`;
+    if (output) output.textContent = `${this._format(desired)} °C`;
+    const statusText = this._targetStatusText();
+    if (status && status.textContent !== statusText) status.textContent = statusText;
+    if (!range) return;
+    range.disabled = !this._canSetTarget();
+    if (this._draftTarget !== null) return; // Do not move an actively edited slider.
+    range.min = String(min);
+    range.max = String(max);
+    range.step = String(step);
+    range.value = String(Number.isFinite(desired) ? desired : min);
+    range.setAttribute("aria-valuetext", Number.isFinite(desired) ? `${this._format(desired)} grader Celsius` : "Återkoppling saknas");
+    const pct = Number.isFinite(desired) && max > min ? Math.min(100, Math.max(0, 100*(desired-min)/(max-min))) : 0;
+    range.style.background = `linear-gradient(to right, #a5a9ac 0%, #a5a9ac ${pct}%, #dce5ec ${pct}%, #dce5ec 100%)`;
+  }
+
+  _showTargetUpdate() {
+    if (this._heatingDialogOpen) this._refreshTargetControls();
+    else if (!this._favoriteDialogOpen) this._render();
+  }
+
+  _openHeatingDialog() {
     const dialog = this._root.querySelector("dialog.heating-dialog");
     if (!dialog || typeof dialog.showModal !== "function") return;
-    this._pendingTarget = this._lastCommandedTarget ?? Number(climate?.attributes?.temperature);
+    this._draftTarget = null;
     this._heatingDialogOpen = true;
+    this._refreshTargetControls();
     dialog.showModal();
     this._root.querySelector("input.target-range")?.focus();
   }
 
   _updateTargetPreview(value) {
-    const target = Number(value);
-    if (!Number.isFinite(target)) return;
-    this._pendingTarget = target;
+    const target = this._effectiveTarget(value);
+    if (!Number.isFinite(target) || !this._canSetTarget()) return;
+    this._draftTarget = target;
     const output = this._root.querySelector("output.target-value");
     if (output) output.textContent = `${this._format(target)} °C`;
   }
 
   _commitTarget(climate, value) {
-    const target = Number(value);
-    const latestClimate = this._hass?.states?.[this._config.entity] ?? climate;
-    const reportedTarget = Number(latestClimate?.attributes?.temperature);
-    if (!Number.isFinite(target)) return;
-
-    // Compare with the last command sent during this outstanding feedback cycle.
-    // HA may still report the old value when the user quickly moves back to it.
-    const comparisonTarget = this._lastCommandedTarget ?? reportedTarget;
-    if (!Number.isFinite(comparisonTarget) || target === comparisonTarget) return;
-
-    this._pendingTarget = target;
-    this._lastCommandedTarget = target;
+    const target = this._effectiveTarget(value);
+    this._draftTarget = null;
+    const { min, max, step } = this._targetLimits();
+    const steps = (target - min) / step;
+    if (!this._canSetTarget() || !Number.isFinite(target) || target < min || target > max ||
+        Math.abs(steps - Math.round(steps)) > 1e-7) {
+      this._showTargetUpdate();
+      return;
+    }
+    // Latest distinct user intent wins for deduplication, not for confirmed display.
+    const comparison = this._targetCommand?.target ?? this._feedback?.value;
+    if (target === comparison) { this._showTargetUpdate(); return; }
+    this._clearTargetCommand();
+    this._targetNotice = null;
     const sequence = ++this._targetCommandSequence;
+    const command = { target, baselineStamp: this._feedback?.stamp ?? null, sequence, deadline: Date.now() + 15000 };
+    this._targetCommand = command;
+    this._targetTimer = setTimeout(() => {
+      if (this._targetCommand?.sequence !== sequence) return;
+      this._expireTargetCommand(sequence);
+      this._showTargetUpdate();
+    }, 15000);
+    const fail = (error) => {
+      if (this._targetCommand?.sequence !== sequence) return;
+      this._clearTargetCommand();
+      this._targetNotice = { kind: "failed", target };
+      this._showTargetUpdate();
+      console.warn("ComfortClick floor-heating target update failed", error);
+    };
     try {
       const request = this._hass.callService("climate", "set_temperature", {
-        entity_id: this._config.entity,
-        temperature: target
+        entity_id: this._config.entity, temperature: target
       });
-      request?.catch?.((error) => {
-        if (sequence !== this._targetCommandSequence) return;
-        this._lastCommandedTarget = null;
-        this._pendingTarget = null;
-        if (!this._heatingDialogOpen) this._render();
-        console.warn("ComfortClick floor-heating target update failed", error);
-      });
-    } catch (error) {
-      if (sequence === this._targetCommandSequence) {
-        this._lastCommandedTarget = null;
-        this._pendingTarget = null;
-      }
-      throw error;
-    }
-  }
-
-  _effectiveTarget(reportedTarget) {
-    const reported = Number(reportedTarget);
-    if (this._lastCommandedTarget !== null && reported === this._lastCommandedTarget) {
-      this._lastCommandedTarget = null;
-      this._pendingTarget = null;
-    }
-    return this._lastCommandedTarget ?? reported;
+      // Service resolution is not thermostat feedback.
+      request?.catch?.(fail);
+    } catch (error) { fail(error); }
+    this._showTargetUpdate();
   }
 
   _render() {
@@ -146,10 +279,9 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
     const favoriteEntity = favoriteEntityForUser(this._config, this._hass);
     const favorite = favoriteEntity && this._hass.states[favoriteEntity]?.state === "on";
     const cardBackground = this._config.card_background || "var(--ha-card-background,var(--card-background-color,#fff))";
-    const target = this._effectiveTarget(attributes.temperature);
-    const targetStep = Number(attributes.target_temp_step) > 0 ? Number(attributes.target_temp_step) : 0.5;
-    const minTarget = Number.isFinite(Number(attributes.min_temp)) ? Number(attributes.min_temp) : 5;
-    const maxTarget = Number.isFinite(Number(attributes.max_temp)) ? Number(attributes.max_temp) : 35;
+    const reportedTarget = this._feedback?.value;
+    const target = this._targetCommand?.target ?? reportedTarget;
+    const { step: targetStep, min: minTarget, max: maxTarget } = this._targetLimits();
     const targetPercent = Number.isFinite(target) && maxTarget > minTarget
       ? Math.min(100, Math.max(0, ((target - minTarget) / (maxTarget - minTarget)) * 100))
       : 50;
@@ -210,6 +342,8 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
         .target-range::-webkit-slider-thumb { width:26px; height:38px; appearance:none; border:2px solid rgba(255,255,255,.95); border-radius:14px; background:#fff; box-shadow:0 1px 5px rgba(0,0,0,.16); }
         .target-range::-moz-range-thumb { width:22px; height:34px; border:2px solid rgba(255,255,255,.95); border-radius:14px; background:#fff; box-shadow:0 1px 5px rgba(0,0,0,.16); }
         .target-range:focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
+        .target-range:disabled { opacity:.5; cursor:not-allowed; }
+        .target-status { min-height:1.2em; margin:8px 2px 0; color:var(--secondary-text-color); font-size:var(--ha-font-size-s,12px); overflow-wrap:anywhere; }
         .heating-readings { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:14px; padding:12px 2px 0; border-top:1px solid var(--divider-color,#d7e2eb); }
         .reading-label { color:var(--secondary-text-color); font-size:var(--ha-font-size-s,12px); font-weight:var(--ha-font-weight-medium,500); }
         .reading-value { color:var(--primary-text-color); font-size:var(--ha-font-size-m,14px); font-weight:var(--ha-font-weight-medium,500); font-variant-numeric:tabular-nums; white-space:nowrap; }
@@ -226,11 +360,11 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
       </style>
       <ha-card>
         <div class="tile">
-          <button class="tile-main" type="button" aria-label="${this._escape(title)}. Är ${this._format(attributes.current_temperature)} grader Celsius. Bör ${this._format(attributes.temperature, Number(attributes.temperature) % 1 ? 1 : 0)} grader Celsius. Styrstorhet ${this._format(demandState?.state ?? attributes.command_value, 0)} procent. Öppna värmeinställningar">
+          <button class="tile-main" type="button" aria-label="${this._escape(title)}. Är ${this._format(attributes.current_temperature)} grader Celsius. Rapporterat börvärde ${this._format(reportedTarget, Number(reportedTarget) % 1 ? 1 : 0)} grader Celsius. ${this._escape(this._targetStatusText())} Styrstorhet ${this._format(demandState?.state ?? attributes.command_value, 0)} procent. Öppna värmeinställningar">
             <svg class="room-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="1"/><path d="M8 9v8m4-8v8m4-8v8M7 4v3m5-3v3m5-3v3"/></svg>
             <span class="info">
               <span class="heading"><h2>${this._escape(title)}</h2></span>
-              <span class="metrics" aria-hidden="true">${this._format(attributes.current_temperature)}°·${this._format(attributes.temperature, Number(attributes.temperature) % 1 ? 1 : 0)}°·${this._format(demandState?.state ?? attributes.command_value, 0)}%</span>
+              <span class="metrics" aria-hidden="true">${this._format(attributes.current_temperature)}°·${this._format(reportedTarget, Number(reportedTarget) % 1 ? 1 : 0)}°${this._targetCommand ? "…" : this._targetNotice?.kind === "timeout" || this._targetNotice?.kind === "failed" ? "!" : ""}·${this._format(demandState?.state ?? attributes.command_value, 0)}%</span>
             </span>
           </button>
           <a class="history-link" href="${this._historyUrl()}" aria-label="Visa historik för Är, Bör och styrstorhet. Välj period i historikvyn" title="Visa historik">
@@ -245,8 +379,10 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
                   <div><span class="actual-label">ÄR · AKTUELL RUMSTEMPERATUR</span><strong class="actual-value">${this._format(attributes.current_temperature)} °C</strong></div>
                   <svg class="actual-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="1"/><path d="M8 9v8m4-8v8m4-8v8M7 4v3m5-3v3m5-3v3"/></svg>
                 </div>
-                <div class="target-heading"><span class="target-label">BÖRVÄRDE</span><output class="target-value" for="floor-target">${this._format(target)} °C</output></div>
-                <input class="target-range" id="floor-target" type="range" min="${minTarget}" max="${maxTarget}" step="${targetStep}" value="${Number.isFinite(target) ? target : minTarget}" aria-label="Börvärde" aria-valuetext="${this._format(target)} grader Celsius">
+                <div class="target-heading"><span class="target-label">RAPPORTERAT BÖRVÄRDE</span><strong class="target-reported">${this._format(reportedTarget)} °C</strong></div>
+                <div class="target-heading"><span class="target-label">ÖNSKAT BÖRVÄRDE</span><output class="target-value" for="floor-target">${this._format(target)} °C</output></div>
+                <input class="target-range" id="floor-target" type="range" min="${minTarget}" max="${maxTarget}" step="${targetStep}" value="${Number.isFinite(target) ? target : minTarget}" ${this._canSetTarget() ? "" : "disabled"} aria-label="Önskat börvärde" aria-valuetext="${Number.isFinite(target) ? this._format(target) + ' grader Celsius' : 'Återkoppling saknas'}">
+                <p class="target-status" role="status" aria-live="polite">${this._escape(this._targetStatusText())}</p>
                 <div class="heating-readings"><span class="reading-label">Styrstorhet</span><strong class="reading-value">${demand} %</strong></div>
               </div>
             </div>
@@ -259,10 +395,10 @@ class ComfortClickFloorHeatingCard extends HTMLElement {
     const heatingDialog = this._root.querySelector("dialog.heating-dialog");
     const finishHeatingDialog = () => {
       this._heatingDialogOpen = false;
-      this._pendingTarget = null;
+      this._draftTarget = null;
       this._render();
     };
-    this._root.querySelector("button.tile-main")?.addEventListener("click", () => this._openHeatingDialog(climate));
+    this._root.querySelector("button.tile-main")?.addEventListener("click", () => this._openHeatingDialog());
     const targetRange = this._root.querySelector("input.target-range");
     targetRange?.addEventListener("input", (event) => {
       this._updateTargetPreview(event.currentTarget.value);
