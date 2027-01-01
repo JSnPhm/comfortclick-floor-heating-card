@@ -46,8 +46,8 @@ For personal Favorites, use `favorite_entities` keyed by HA user ID. The card re
 
 ```yaml
 favorite_entities:
-  "<home-assistant-user-id>": input_boolean.john_downlights_kok
-  "<another-home-assistant-user-id>": input_boolean.britta_downlights_kok
+  "<home-assistant-user-id>": input_boolean.user_a_light_favorite
+  "<another-home-assistant-user-id>": input_boolean.user_b_light_favorite
 ```
 
 The generic wrapper keeps the original card configuration nested:
