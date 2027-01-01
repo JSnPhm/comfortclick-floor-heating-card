@@ -1,6 +1,6 @@
 # ComfortClick Home Assistant Cards
 
-Version 1.21.0 fixes rapid floor-heating setpoint changes while HA feedback is pending. The latest distinct user-selected target is sent, and stale feedback does not replace the requested target before confirmation.
+Version 1.21.1 separates reported and requested floor-heating setpoints. It shows pending feedback for at most 15 seconds, never retries automatically, handles delayed/external feedback and rapid adjustments, and disables setpoint editing when feedback is unavailable. The existing card configuration is unchanged.
 
 A compact Home Assistant dashboard tile for floor heating, sized to match the measured 56 px height of a standard climate tile. It shows current temperature, target and Styrstorhet beneath the title. Tap the tile to open a blue bottom sheet where the actual room temperature is prominent, Börvärde is secondary and Styrstorhet remains visible. Its smooth target slider follows the climate entity's configured step and sends a target only after the user finishes moving it. The heating-only mode selector is omitted. Tap the graph icon to see long-term Är, Bör and control-value history in Home Assistant's History panel, where the date range can be changed. The climate entity is omitted because it adds a duplicate current-temperature curve along with the target curve; passive feedback sensors supply Är and Bör separately. The graph action has a 44 px touch target.
 

@@ -1,6 +1,6 @@
 /*
  * ComfortClick dashboard cards
- * Version: 1.21.0
+ * Version: 1.21.1
  * No external frontend dependencies.
  */
 function favoriteEntityForUser(config, hass) {
